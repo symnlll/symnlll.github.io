@@ -308,6 +308,31 @@
     color:var(--dim);border-radius:3px;padding:12px;font-size:12.5px;letter-spacing:3px;cursor:pointer}
   #saves .svTip{font-size:10.5px;color:var(--dim2);text-align:center;margin-top:14px;line-height:1.7}
 
+  #saves .svPickTitle{font-size:11.5px;letter-spacing:2px;color:var(--sub);margin:14px 0 8px;
+    padding-left:8px;border-left:2px solid var(--gold)}
+  #saves .svBkItem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);
+    background:var(--panel2);border-radius:3px;padding:10px 12px;margin:8px 0;cursor:pointer}
+  #saves .svBkItem.on{border-color:var(--gold);background:var(--brand-tint)}
+  #saves .svBkItem .cb{width:18px;height:18px;border:1px solid var(--line2);border-radius:3px;
+    flex:0 0 18px;display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent}
+  #saves .svBkItem.on .cb{background:var(--gold);border-color:var(--gold);color:var(--on-brand)}
+  #saves .svBkItem .bi{flex:1;min-width:0}
+  #saves .svBkItem .bi b{display:block;font-size:13px;color:var(--text);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  #saves .svBkItem .bi span{font-size:10.5px;color:var(--dim2)}
+  #saves .svPickActs{display:flex;gap:8px;margin:10px 0 4px}
+  #saves .svPickActs button{flex:1;background:var(--panel3);border:1px solid var(--line);
+    color:var(--text);border-radius:3px;padding:9px 0;font-size:12.5px;cursor:pointer}
+  #saves .svPickActs button:last-child{border-color:var(--gold);color:var(--sub);background:var(--brand-tint)}
+  #saves .svBk{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}
+  #saves .svBk:first-of-type{border-top:0;margin-top:4px;padding-top:0}
+  #saves .svBk b{display:block;font-size:12.5px;color:var(--text);font-weight:600}
+  #saves .svBk span{display:block;font-size:10.5px;color:var(--dim);margin-top:1px}
+
+  #saves .svActive{font-size:11px;letter-spacing:1px;color:var(--dim);text-align:center;
+    margin:12px 0 2px}
+  #saves .svActive b{color:var(--gold2)}
+
   /* ---------- 「斩」动画 ---------- */
   #zhan{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;
     background:radial-gradient(circle at 50% 45%,rgba(12,10,8,.90),rgba(3,3,4,.985));
@@ -432,7 +457,7 @@
     <span class="link" id="btnSaves">存档</span>
     <span class="link" id="btnUpdate">软件更新</span>
     <span class="link" id="btnReset">清空作答记录、错题本与标记</span>
-    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.2</div>
+    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.6</div>
   </section>
 
   <!-- 总览 -->
@@ -503,14 +528,35 @@
       </div>
     </div>
 
+    <div id="svActive" class="svActive"></div>
+
     <div class="svRule"><i></i><span>存 档 位</span><i></i></div>
 
     <div id="saveList"></div>
+
+    <div id="savePick" style="display:none">
+      <div class="svPickTitle">选择要存入的题库（可多选）</div>
+      <div id="savePickList"></div>
+      <div class="svPickActs">
+        <button id="btnPickAll">全选</button>
+        <button id="btnPickNone">全不选</button>
+        <button id="btnPickOk">确认存入</button>
+        <button id="btnPickCancel">取消</button>
+      </div>
+    </div>
 
     <button class="svNew" id="btnNewSave">
       <span class="plus">＋</span>
       <span>新建存档（保存当前进度）</span>
     </button>
+
+    <button class="svNew" id="btnExportAll" style="border-style:solid">
+      <span class="plus">⇩</span><span>导出刷题记录（备份文件）</span>
+    </button>
+    <button class="svNew" id="btnImportAll" style="border-style:solid">
+      <span class="plus">⇧</span><span>导入刷题记录（恢复备份）</span>
+    </button>
+    <input type="file" id="recFile" accept=".json,.txt,application/json,text/plain" style="display:none">
 
     <button class="svBack" id="btnSvBack" data-go="home">返 回</button>
     <div class="svTip">存档只记录作答、错题与标记；切换/载入不会影响题库本身</div>
@@ -519,10 +565,19 @@
   <!-- 软件更新 -->
   <section id="updater" style="display:none">
     <div class="card">
-      <h2>软件更新</h2>
+      <h2>联网更新</h2>
       <div class="hint" style="text-align:left;margin-bottom:10px">
-        选择一个新版本的页面文件（.html，即“肥鱼刷题.html”），应用后<b>立即替换当前界面，不用重新安装 APK</b>，
-        刷题记录、错题本、标记都保留。更新包会做基本校验，不合格会被拒绝。
+        自动到 <b>symnlll.github.io/肥鱼刷题/</b> 检查新版本，下载后一键替换当前界面，
+        <b>不用重装 APK</b>，刷题记录、错题本、标记都保留。
+      </div>
+      <div id="onlineStatus" class="impItem" style="margin-bottom:10px">尚未检查</div>
+      <button class="btn" id="btnOnlineCheck">检查更新</button>
+      <button class="btn ghost" id="btnOnlineApply" style="display:none">下载并应用</button>
+      <div id="onlineNote" class="hint" style="text-align:left;margin:4px 0 14px"></div>
+
+      <h2 style="margin-top:18px">本地更新</h2>
+      <div class="hint" style="text-align:left;margin-bottom:10px">
+        也可以手动选一个 .html 更新文件（即“肥鱼刷题.html”），效果与联网更新相同。
       </div>
       <div id="updStatus" class="impItem" style="margin-bottom:10px"></div>
       <input type="file" id="updFile" accept=".html,.htm,text/html" style="display:none">
@@ -688,6 +743,8 @@ useBank(currentBankId, true);
 
 // list/idx/right/retryMode/sessionDone 已在初始化块中声明
 
+const APP_VERSION = "2.6";
+const UPDATE_BASE = "https://symnlll.github.io/" + encodeURIComponent("肥鱼刷题") + "/";
 const KEY_MODE = "physio_zzst_mode_v1";
 let lightMode = load(KEY_MODE, false);
 
@@ -985,6 +1042,7 @@ function commit(q, i){
   sessionDone.add(q.no);
   if (L[i] === q.ans) { right++; wrongSet.delete(q.no); } else { wrongSet.add(q.no); }
   saveWrong(); saveAnswers();
+  scheduleAutoSave();
   $("btnSubmit").style.display = "none";
   applyAnswer(q, i);
   $("btnNext").disabled = false;
@@ -1028,6 +1086,7 @@ function toggleMark(){
   if (markSet.has(q.no)) { markSet.delete(q.no); toast("已取消标记"); }
   else { markSet.add(q.no); toast("已标记第 " + q.no + " 题"); }
   saveMarks();
+  scheduleAutoSave();
   const mk = $("btnMark");
   if (markSet.has(q.no)) { mk.classList.add("on"); mk.textContent = "★ 已标记"; }
   else { mk.classList.remove("on"); mk.textContent = "☆ 标记"; }
@@ -1089,10 +1148,19 @@ $("impFile").onchange=e=>{
 };
 $("btnWbExport").onclick=exportWrong;
 $("btnSaves").onclick=()=>{ refreshSavePage(); show("saves"); };
-$("btnNewSave").onclick=createSave;
+$("btnNewSave").onclick=openSavePicker;
+$("btnPickAll").onclick=()=>{ pickSel=new Set(allBanks().map(b=>String(bankId(b)))); renderSavePicker(); };
+$("btnPickNone").onclick=()=>{ pickSel=new Set(); renderSavePicker(); };
+$("btnPickOk").onclick=confirmCreateSave;
+$("btnPickCancel").onclick=closeSavePicker;
 $("btnSvBack").onclick=goHome;
-$("btnUpdate").onclick=()=>{ updHtml=null; $("btnUpdApply").style.display="none"; refreshUpdate(); show("updater"); };
+$("btnExportAll").onclick=exportAllRecords;
+$("btnImportAll").onclick=pickRecordFile;
+$("recFile").onchange=readRecordFile;
+$("btnUpdate").onclick=()=>{ updHtml=null; $("btnUpdApply").style.display="none"; refreshUpdate(); show("updater"); checkOnline(); };
 $("btnUpdBack").onclick=goHome;
+$("btnOnlineCheck").onclick=checkOnline;
+$("btnOnlineApply").onclick=applyOnline;
 $("btnUpdPick").onclick=pickUpdateFile;
 $("updFile").onchange=readUpdateFile;
 $("btnUpdApply").onclick=applyUpdate;
@@ -1115,6 +1183,7 @@ $("btnReset").onclick=()=>{
   if(!confirm("确定清空作答记录、错题本和标记？")) return;
   wrongSet=new Set(); markSet=new Set(); answers={};
   saveWrong(); saveMarks(); saveAnswers();
+  scheduleAutoSave();
   refreshHome(); toast("已清空");
 };
 document.addEventListener("click", e => {
@@ -1414,31 +1483,64 @@ function exportWrong(){
 
 // ---------- 存档 ----------
 const KEY_SAVES = "physio_zzst_saves_v1";
-let saves = load(KEY_SAVES, []);
+let saves = (load(KEY_SAVES, []) || []).map(function (sv) {
+  if (sv && sv.banks) return sv;
+  if (sv && sv.bankId) {
+    const b = { name: sv.bankName || "未知题库", total: sv.total || 0, done: sv.done || 0,
+                right: sv.right || 0, acc: sv.acc || 0, wrongN: sv.wrongN || 0, markN: sv.markN || 0,
+                ans: sv.ans || {}, wrong: sv.wrong || [], mark: sv.mark || [] };
+    const o = {}; o[String(sv.bankId)] = b;
+    return { sid: sv.sid, t: sv.t, banks: o };
+  }
+  return null;
+}).filter(Boolean);
 const MAX_SAVES = 20;
 
 function persistSaves() { save(KEY_SAVES, saves); }
 
-function snapshotNow() {
-  const b = findBank(currentBankId) || BUILTIN;
-  const done = Object.keys(answers).filter(no => byNo.has(+no));
-  const right = done.filter(no => L[answers[no]] === byNo.get(+no).ans).length;
+function bankQuestionsFor(bank) {
+  if (bank.builtin) return bank.qs;
+  const out = [];
+  (bank.sections || []).forEach((sec, si) => {
+    (sec.qs || []).forEach((q, qi) => {
+      out.push({ no: (si + 1) * 100000 + qi + 1, ans: q.ans });
+    });
+  });
+  return out;
+}
+
+function snapshotBank(id) {
+  const bank = findBank(id);
+  if (!bank) return null;
+  const k = bankKeys(id);
+  const done = load(k.done, {});
+  const wrong = load(k.wrong, []);
+  const mark = load(k.mark, []);
+  const qs = bankQuestionsFor(bank);
+  const qmap = new Map(qs.map(q => [q.no, q]));
+  const doneNos = Object.keys(done).map(Number).filter(n => qmap.has(n));
+  const rightN = doneNos.filter(n => L[done[n]] === qmap.get(n).ans).length;
   return {
-    sid: "s" + Date.now(),
-    t: Date.now(),
-    bankId: String(bankId(b)),
-    bankName: b.name,
-    total: QS.length,
-    secs: SECS.length,
-    done: done.length,
-    right: right,
-    acc: done.length ? Math.round(right / done.length * 100) : 0,
-    wrongN: wrongSet.size,
-    markN: markSet.size,
-    ans: answers,
-    wrong: [...wrongSet],
-    mark: [...markSet]
+    name: bank.name,
+    total: qs.length,
+    done: doneNos.length,
+    right: rightN,
+    acc: doneNos.length ? Math.round(rightN / doneNos.length * 100) : 0,
+    wrongN: wrong.length,
+    markN: mark.length,
+    ans: done,
+    wrong: wrong,
+    mark: mark
   };
+}
+
+function snapshotBanks(ids) {
+  const banks = {};
+  ids.forEach(id => {
+    const b = snapshotBank(id);
+    if (b) banks[String(id)] = b;
+  });
+  return banks;
 }
 
 function fmtTime(t) {
@@ -1447,10 +1549,20 @@ function fmtTime(t) {
          pad(d.getHours()) + ":" + pad(d.getMinutes());
 }
 
+function saveBankIds(sv) { return Object.keys(sv.banks || {}); }
+
 function refreshSavePage() {
   const cur = findBank(currentBankId) || BUILTIN;
   const done = Object.keys(answers).filter(no => byNo.has(+no)).length;
   const acc = accuracy();
+  const act = saves.find(s => s.sid === activeSaveId);
+  const actIdx = saves.slice().sort((a, b) => b.t - a.t).findIndex(s => s.sid === activeSaveId);
+  const elAct = $("svActive");
+  if (elAct) {
+    elAct.innerHTML = act
+      ? "当前存档：<b>存档 " + String(actIdx + 1).padStart(2, "0") + "</b> · 答题自动保存中（可随时手动存档）"
+      : "未进入存档 · 进入或新建一个存档后，答题会自动保存";
+  }
   $("svBank").textContent = cur.name;
   $("svNowNum").textContent = done + "/" + QS.length;
   $("svNowAcc").textContent = (acc === null ? "—" : "正确率 " + acc + "%") +
@@ -1463,60 +1575,296 @@ function refreshSavePage() {
     return;
   }
   saves.slice().sort((a, b) => b.t - a.t).forEach((sv, i) => {
-    const raw = sv.total ? sv.done / sv.total * 100 : 0;
+    const ids = saveBankIds(sv);
+    let total = 0, done = 0, right = 0, wrong = 0, secs = 0;
+    const rows = ids.map(id => {
+      const b = sv.banks[id] || {};
+      total += b.total || 0; done += b.done || 0; right += b.right || 0; wrong += b.wrongN || 0;
+      return `<div class="svBk"><b>${b.name || id}</b><span>进度 ${b.done || 0}/${b.total || 0}　正确率 ${b.acc || 0}%　错题 ${b.wrongN || 0}</span></div>`;
+    }).join("");
+    const raw = total ? done / total * 100 : 0;
     const pctTxt = raw > 0 && raw < 1 ? raw.toFixed(1) : Math.round(raw);
     const pct = Math.round(raw);
+    const accAll = done ? Math.round(right / done * 100) : 0;
+    const isActive = String(activeSaveId) === String(sv.sid);
     const d = document.createElement("div");
     d.className = "slot";
-    d.innerHTML = `<div class="no"><span>存档 ${String(i + 1).padStart(2, "0")}</span><em>${fmtTime(sv.t)}</em></div>
-      <div class="bn">${sv.bankName}</div>
-      <div class="meta">进度 ${sv.done}/${sv.total}（${pctTxt}%）　正确率 ${sv.acc}%<br>
-        错题 ${sv.wrongN} · 标记 ${sv.markN} · ${sv.secs} 节</div>
+    d.innerHTML = `<div class="no"><span>存档 ${String(i + 1).padStart(2, "0")}${isActive ? " · 使用中" : ""}</span><em>${fmtTime(sv.t)}${isActive ? " · 自动保存" : ""}</em></div>
+      <div class="bn">${ids.length} 个题库</div>
+      ${rows}
+      <div class="meta" style="margin-top:6px">合计 进度 ${done}/${total}（${pctTxt}%）　正确率 ${accAll}%　错题 ${wrong}</div>
       <div class="bar2"><i style="width:${pct}%"></i></div>
       <div class="acts">
-        <button class="pri" data-act="load">载入</button>
-        <button data-act="save">覆盖</button>
+        ${isActive
+          ? '<button class="pri" data-act="manual">手动存档</button><button data-act="exit">退出存档</button>'
+          : '<button class="pri" data-act="enter">进入存档</button><button data-act="save">覆盖</button>'}
         <button class="del" data-act="del">删除</button>
       </div>`;
-    d.querySelector('[data-act="load"]').onclick = () => loadSave(sv.sid);
-    d.querySelector('[data-act="save"]').onclick = () => overwriteSave(sv.sid);
+    if (d.querySelector('[data-act="enter"]'))
+      d.querySelector('[data-act="enter"]').onclick = () => enterSave(sv.sid);
+    if (d.querySelector('[data-act="manual"]'))
+      d.querySelector('[data-act="manual"]').onclick = () => saveActiveNow(false);
+    if (d.querySelector('[data-act="exit"]'))
+      d.querySelector('[data-act="exit"]').onclick = exitSave;
+    if (d.querySelector('[data-act="save"]'))
+      d.querySelector('[data-act="save"]').onclick = () => overwriteSave(sv.sid);
     d.querySelector('[data-act="del"]').onclick = () => deleteSave(sv.sid);
     box.appendChild(d);
   });
 }
 
-function createSave() {
+// ---------- 新建存档：勾选题库 ----------
+let pickSel = new Set();
+const KEY_ACTIVE = "physio_zzst_active_save_v1";
+let activeSaveId = load(KEY_ACTIVE, null);
+
+function openSavePicker() {
   if (saves.length >= MAX_SAVES) { toast("存档已满（" + MAX_SAVES + " 个），请先删除"); return; }
-  saves.push(snapshotNow());
+  pickSel = new Set([String(currentBankId)]);
+  renderSavePicker();
+  $("savePick").style.display = "";
+  $("btnNewSave").style.display = "none";
+}
+
+function renderSavePicker() {
+  const box = $("savePickList");
+  box.innerHTML = "";
+  allBanks().forEach(b => {
+    const id = String(bankId(b));
+    const k = bankKeys(id);
+    const done = Object.keys(load(k.done, {})).length;
+    const d = document.createElement("div");
+    d.className = "svBkItem" + (pickSel.has(id) ? " on" : "");
+    d.innerHTML = `<span class="cb">✓</span>
+      <div class="bi"><b>${b.name}</b><span>${bankQCount(b)} 题 · 已答 ${done}</span></div>`;
+    d.onclick = () => {
+      if (pickSel.has(id)) pickSel.delete(id); else pickSel.add(id);
+      renderSavePicker();
+    };
+    box.appendChild(d);
+  });
+}
+
+function closeSavePicker() {
+  $("savePick").style.display = "none";
+  $("btnNewSave").style.display = "";
+}
+
+function confirmCreateSave() {
+  if (!pickSel.size) { toast("至少选一个题库"); return; }
+  const ids = [...pickSel];
+  const banks = snapshotBanks(ids);
+  if (!Object.keys(banks).length) { toast("没有可保存的题库"); return; }
+  const sid = "s" + Date.now();
+  saves.push({ sid: sid, t: Date.now(), banks: banks });
   persistSaves();
+  closeSavePicker();
+  activeSaveId = sid;
+  save(KEY_ACTIVE, activeSaveId);
   refreshSavePage();
-  toast("已创建存档");
+  toast("已创建并进入存档（" + Object.keys(banks).length + " 个题库，自动保存已开启）");
 }
 
 function overwriteSave(sid) {
   const i = saves.findIndex(s => s.sid === sid);
   if (i < 0) return;
-  if (!confirm("用当前进度覆盖这个存档？")) return;
-  saves[i] = snapshotNow();
-  saves[i].sid = sid;
+  const ids = saveBankIds(saves[i]).filter(id => findBank(id));
+  if (!ids.length) { toast("这个存档里的题库都已删除"); return; }
+  if (!confirm("用当前进度覆盖这个存档里的 " + ids.length + " 个题库？")) return;
+  const banks = snapshotBanks(ids);
+  saves[i] = { sid: sid, t: Date.now(), banks: banks };
   persistSaves();
   refreshSavePage();
   toast("已覆盖存档");
 }
 
-function loadSave(sid) {
+function enterSave(sid) {
   const sv = saves.find(s => s.sid === sid);
   if (!sv) return;
-  if (!findBank(sv.bankId)) { toast("这个存档对应的题库已被删除"); return; }
-  if (!confirm("载入存档会覆盖当前题库的进度（作答/错题/标记），继续？")) return;
-  useBank(sv.bankId, true);
-  answers = sv.ans || {};
-  wrongSet = new Set(sv.wrong || []);
-  markSet = new Set(sv.mark || []);
-  saveAnswers(); saveWrong(); saveMarks();
+  const ids = saveBankIds(sv);
+  const exist = ids.filter(id => findBank(id));
+  if (!exist.length) { toast("这个存档对应的题库都已被删除"); return; }
+  const names = exist.map(id => (findBank(id) || {}).name || id).join("、");
+  if (!confirm("进入存档会用它的数据覆盖这些题库的进度（作答/错题/标记）：\n" + names +
+      "\n\n进入后你的答题会自动保存进这个存档。继续？")) return;
+  exist.forEach(id => {
+    const b = sv.banks[id] || {};
+    const k = bankKeys(id);
+    save(k.done, b.ans || {});
+    save(k.wrong, b.wrong || []);
+    save(k.mark, b.mark || []);
+  });
+  activeSaveId = sid;
+  save(KEY_ACTIVE, activeSaveId);
+  // 当前题库不在这个存档里时，自动切到存档里的第一个题库
+  if (!exist.includes(String(currentBankId))) useBank(exist[0], true);
+  else useBank(currentBankId, true);
   refreshSavePage();
   refreshHome();
-  toast("存档已载入");
+  const skipped = ids.length - exist.length;
+  toast("已进入存档（自动保存中）" + (skipped ? "，跳过 " + skipped + " 个已删除题库" : ""));
+}
+
+function exitSave() {
+  activeSaveId = null;
+  save(KEY_ACTIVE, null);
+  refreshSavePage();
+  toast("已退出存档，自动保存已停止");
+}
+
+// ---------- 自动保存 / 手动存档 ----------
+let autoSaveTimer = null;
+
+function saveActiveNow(silent) {
+  if (!activeSaveId) {
+    if (!silent) toast("当前没有进入任何存档");
+    return false;
+  }
+  const sv = saves.find(s => s.sid === activeSaveId);
+  if (!sv) { activeSaveId = null; save(KEY_ACTIVE, null); return false; }
+  const ids = saveBankIds(sv).filter(id => findBank(id));
+  if (!ids.length) return false;
+  sv.banks = snapshotBanks(ids);
+  sv.t = Date.now();
+  persistSaves();
+  refreshSavePage();
+  if (!silent) toast("已手动存档");
+  return true;
+}
+
+function scheduleAutoSave() {
+  if (!activeSaveId) return;
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => saveActiveNow(true), 300);
+}
+
+function deleteSave(sid) {
+  if (!confirm("删除这个存档？")) return;
+  saves = saves.filter(s => s.sid !== sid);
+  if (String(activeSaveId) === String(sid)) {
+    activeSaveId = null;
+    save(KEY_ACTIVE, null);
+  }
+  persistSaves();
+  refreshSavePage();
+  toast("存档已删除");
+}
+
+function todayStr() {
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+
+function exportAllRecords() {
+  const banks = {};
+  allBanks().forEach(b => {
+    const id = String(bankId(b));
+    const k = bankKeys(id);
+    banks[id] = {
+      done: load(k.done, {}),
+      wrong: load(k.wrong, []),
+      mark: load(k.mark, [])
+    };
+  });
+  const payload = {
+    app: "肥鱼刷题",
+    format: 1,
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    currentBank: String(currentBankId),
+    banks: banks,
+    importedBanks: impBanks,
+    saves: saves,
+    activeSave: activeSaveId,
+    settings: { theme: themeColor, mode: lightMode, submit: submitMode }
+  };
+  const text = JSON.stringify(payload, null, 1);
+  const fname = "肥鱼刷题_记录备份_" + todayStr() + ".json";
+
+  if (window.AndroidBridge && AndroidBridge.exportText) {
+    AndroidBridge.exportText(fname, text);
+    toast("已导出到「下载」目录");
+    return;
+  }
+  try {
+    const blob = new Blob([text], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    toast("已开始下载备份文件");
+  } catch (e) {
+    toast("导出失败");
+  }
+}
+
+function importRecordsText(text) {
+  let d;
+  try {
+    d = JSON.parse(text);
+  } catch (e) {
+    toast("备份文件无法解析：不是有效的 JSON");
+    return;
+  }
+  if (!d || d.app !== "肥鱼刷题" || !d.banks) {
+    toast("这不是肥鱼刷题的备份文件");
+    return;
+  }
+  const bankCount = Object.keys(d.banks).length;
+  const saveCount = Array.isArray(d.saves) ? d.saves.length : 0;
+  if (!confirm("将用备份覆盖当前所有记录（含题库进度、错题、标记、存档）" +
+      "\n备份时间：" + (d.exportedAt || "未知") +
+      "\n包含：" + bankCount + " 个题库进度、" + saveCount + " 个存档\n\n继续？")) return;
+
+  try {
+    Object.keys(d.banks).forEach(id => {
+      const b = d.banks[id] || {};
+      const k = bankKeys(id);
+      save(k.done, b.done || {});
+      save(k.wrong, b.wrong || []);
+      save(k.mark, b.mark || []);
+    });
+    if (Array.isArray(d.importedBanks)) {
+      impBanks = d.importedBanks;
+      save(KEY_IMP, impBanks);
+    }
+    if (Array.isArray(d.saves)) {
+      saves = d.saves;
+      save(KEY_SAVES, saves);
+    }
+    if (d.currentBank) save(KEY_CUR, d.currentBank);
+    if (d.activeSave !== undefined) save(KEY_ACTIVE, d.activeSave);
+    if (d.settings) {
+      if (d.settings.theme) applyTheme(d.settings.theme, true);
+      if (typeof d.settings.mode === "boolean") applyMode(d.settings.mode, true);
+      if (typeof d.settings.submit === "boolean") {
+        submitMode = d.settings.submit;
+        save(KEY_SUB, submitMode);
+      }
+    }
+    toast("已恢复备份，正在重新加载…");
+    setTimeout(() => location.reload(), 700);
+  } catch (e) {
+    toast("恢复失败：" + (e && e.message ? e.message : e));
+  }
+}
+
+function pickRecordFile() {
+  const f = $("recFile");
+  f.value = "";
+  f.click();
+}
+
+function readRecordFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => importRecordsText(String(r.result || ""));
+  r.onerror = () => toast("读取文件失败");
+  r.readAsText(file, "UTF-8");
 }
 
 function deleteSave(sid) {
@@ -1532,10 +1880,83 @@ let updHtml = null;
 
 function hasBridge(){ return !!(window.AndroidBridge && AndroidBridge.updateInfo); }
 
+let onlineMeta = null;
+
+function verNum(v) {
+  return String(v || "0").split(".").map(x => parseInt(x, 10) || 0);
+}
+function verNewer(a, b) {
+  const x = verNum(a), y = verNum(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const p = x[i] || 0, q = y[i] || 0;
+    if (p !== q) return p > q;
+  }
+  return false;
+}
+
+async function checkOnline() {
+  const st = $("onlineStatus"), note = $("onlineNote");
+  $("btnOnlineApply").style.display = "none";
+  onlineMeta = null;
+  note.textContent = "";
+  st.innerHTML = "正在检查…";
+  try {
+    const res = await fetch(UPDATE_BASE + "update.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const meta = await res.json();
+    const v = String(meta.version || "").trim();
+    if (!v) throw new Error("update.json 里没有 version 字段");
+    onlineMeta = meta;
+    if (verNewer(v, APP_VERSION)) {
+      st.innerHTML = "发现新版本 <b>v" + v + "</b>（当前 v" + APP_VERSION + "）";
+      note.textContent = [meta.notes || "", meta.size ? ("文件大小约 " + Math.round(meta.size / 1024) + " KB") : ""]
+        .filter(Boolean).join("　");
+      $("btnOnlineApply").style.display = "";
+      $("btnOnlineApply").textContent = "下载并应用 v" + v;
+    } else {
+      st.innerHTML = "已是最新版本 v" + APP_VERSION + "（服务器 v" + v + "）";
+    }
+  } catch (e) {
+    st.innerHTML = '<span style="color:#c62828">检查失败：' + (e && e.message ? e.message : e) + "</span>";
+    note.textContent = "请确认网络正常，且 " + UPDATE_BASE + "update.json 已上传（首次部署需要在 GitHub Pages 设置里开启 Pages）。";
+  }
+}
+
+async function applyOnline() {
+  const st = $("onlineStatus"), note = $("onlineNote");
+  const meta = onlineMeta;
+  if (!meta) return;
+  if (!hasBridge()) {
+    st.innerHTML = "网页版无法自动替换，请直接打开 " + UPDATE_BASE + " 手动下载。";
+    return;
+  }
+  const file = meta.file || "肥鱼刷题.html";
+  st.innerHTML = "正在下载 " + file + "…";
+  note.textContent = "";
+  try {
+    const res = await fetch(UPDATE_BASE + encodeURIComponent(file) + "?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const html = await res.text();
+    if (html.length < 20000 || html.indexOf("肥鱼刷题") < 0 || html.indexOf('id="home"') < 0) {
+      throw new Error("下载内容校验失败，可能不是本软件的更新包");
+    }
+    if (!confirm("已下载 v" + meta.version + "，应用后会立即替换界面（记录不受影响），继续？")) return;
+    const r = AndroidBridge.applyUpdate(html);
+    if (r === "OK") {
+      st.innerHTML = "更新完成，正在重新加载…";
+      setTimeout(() => location.reload(), 600);
+    } else {
+      st.innerHTML = "应用失败：" + r;
+    }
+  } catch (e) {
+    st.innerHTML = '<span style="color:#c62828">下载失败：' + (e && e.message ? e.message : e) + "</span>";
+  }
+}
+
 function refreshUpdate(){
   const st = $("updStatus");
   if (!hasBridge()) {
-    st.innerHTML = "网页版不支持应用内更新；直接拿新的 html 文件替换即可，功能完全一样。";
+    st.innerHTML = "网页版：可用上面的“联网更新”检查版本，或直接拿新的 html 文件替换。";
     $("btnUpdPick").style.display = "none";
     $("btnUpdApply").style.display = "none";
     $("btnUpdRevert").style.display = "none";
@@ -1544,11 +1965,12 @@ function refreshUpdate(){
   let ver = "";
   try { if (AndroidBridge.appVersion) ver = " v" + AndroidBridge.appVersion(); } catch(e) {}
   const info = AndroidBridge.updateInfo().split("|");
+  const pageVer = "　页面 v" + APP_VERSION;
   if (info[0] === "1") {
-    st.innerHTML = "当前：<b>已应用更新包</b>" + ver + "（" + Math.round((+info[1] || 0) / 1024) + " KB，" + info[2] + "）";
+    st.innerHTML = "当前：<b>已应用更新包</b>" + ver + pageVer + "（" + Math.round((+info[1] || 0) / 1024) + " KB，" + info[2] + "）";
     $("btnUpdRevert").style.display = "";
   } else {
-    st.innerHTML = "当前：<b>内置版本</b>" + ver;
+    st.innerHTML = "当前：<b>内置版本</b>" + ver + pageVer;
     $("btnUpdRevert").style.display = "none";
   }
   $("btnUpdPick").style.display = "";
