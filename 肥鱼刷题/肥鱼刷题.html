@@ -333,6 +333,17 @@
     margin:12px 0 2px}
   #saves .svActive b{color:var(--gold2)}
 
+  /* ---------- 图片题 ---------- */
+  .qimgs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+  .qimgs:empty{display:none}
+  .qimg{max-width:100%;max-height:340px;border:1px solid var(--line);border-radius:4px;
+        background:#fff;display:block}
+  .oimg{display:block;margin-top:6px}
+  .oimg .qimg{max-height:200px}
+  .wbImgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .wbImgs .qimg{max-height:180px}
+  .wrongitem .qimg{max-height:200px}
+  .wrongitem .ln .qimg{margin-top:6px}
   /* ---------- 「斩」动画 ---------- */
   #zhan{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;
     background:radial-gradient(circle at 50% 45%,rgba(12,10,8,.90),rgba(3,3,4,.985));
@@ -457,7 +468,7 @@
     <span class="link" id="btnSaves">存档</span>
     <span class="link" id="btnUpdate">软件更新</span>
     <span class="link" id="btnReset">清空作答记录、错题本与标记</span>
-    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.6</div>
+    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.7</div>
   </section>
 
   <!-- 总览 -->
@@ -497,6 +508,7 @@
       <div class="subbar"><i id="qBarSec"></i></div>
       <div class="barlabel"><span id="qBarLab">本节进度</span><span id="qBarLab2"></span></div>
       <div class="stem" id="qStem"></div>
+      <div class="qimgs" id="qImgs"></div>
       <div id="qOpts"></div>
       <div class="fb" id="qFb"></div>
       <button class="btn" id="btnSubmit" style="display:none">提交答案</button>
@@ -594,8 +606,11 @@
       <h2>导入题库</h2>
       <div class="hint" style="text-align:left;margin-bottom:10px">
         支持两种格式：<br>
-        ① <b>文本</b>：题干一行 → 选项每行「A. …」→「答案：B」，题目之间空一行<br>
-        ② <b>JSON</b>：[{"stem":"题干","opts":["A项","B项"],"ans":"B"}]（也认 options / answer 字段）
+        ① <b>文本</b>：题干一行 → 选项每行「A. …」→「答案：B」，题目之间空一行；要加题图就在题干后写一行「图：https://… 或 data:image/…」<br>
+        ② <b>JSON</b>：[{"stem":"题干","opts":["A项","B项"],"ans":"B"}]（也认 options / answer 字段）<br>
+        ③ <b>带图片</b>：题目对象加 "images":["data:image/png;base64,…"]（或图片网址）作题图；
+        选项图用 "optImgs":{"A":["…"]} 或把选项写成 {"text":"A项","img":"…"}；
+        也可以顶层写 "images":{"picA":"data:…"}，题目里用 "images":["picA"] 引用
       </div>
       <textarea class="ta" id="impText" placeholder="把题目粘贴到这里…"></textarea>
       <input type="file" id="impFile" accept=".txt,.json,text/plain,application/json" style="display:none">
@@ -718,7 +733,8 @@ function useBank(id, silent) {
       (sec.qs || []).forEach((q, qi) => {
         const no = (si + 1) * 100000 + qi + 1;
         QS.push({ no: no, label: String(qi + 1), ch: 0, sec: si + 1, type: "single",
-                  stem: q.stem, opts: q.opts, ans: q.ans });
+                  stem: q.stem, opts: q.opts, ans: q.ans,
+                  imgs: q.imgs || [], optImgs: q.optImgs || null });
         nos.push(no);
       });
       if (nos.length) {
@@ -743,7 +759,7 @@ useBank(currentBankId, true);
 
 // list/idx/right/retryMode/sessionDone 已在初始化块中声明
 
-const APP_VERSION = "2.6";
+const APP_VERSION = "2.7";
 const UPDATE_BASE = "https://symnlll.github.io/" + encodeURIComponent("肥鱼刷题") + "/";
 const KEY_MODE = "physio_zzst_mode_v1";
 let lightMode = load(KEY_MODE, false);
@@ -952,6 +968,7 @@ function render(){
     $("qBarLab2").textContent = "";
   }
   $("qStem").textContent = q.stem;
+  renderImgEls($("qImgs"), q.imgs);
 
   const mk = $("btnMark");
   if (markSet.has(q.no)) { mk.classList.add("on"); mk.textContent = "★ 已标记"; }
@@ -965,6 +982,12 @@ function render(){
     const b=document.createElement("button");
     b.className="opt"; b.type="button";
     b.innerHTML=`<span class="k">${L[i]}</span><span>${text}</span>`;
+    if (q.optImgs && q.optImgs[L[i]]) {
+      const ow = document.createElement("span");
+      ow.className = "oimg";
+      renderImgEls(ow, q.optImgs[L[i]]);
+      b.appendChild(ow);
+    }
     b.onclick=()=>pickOrChoose(i);
     box.appendChild(b);
   });
@@ -1115,6 +1138,12 @@ function finish(){
       d.innerHTML=`<div class="ws">${qlabel(q)}. ${q.stem}</div>
         <div class="ln"><em>你的答案：${your}. ${yt}</em></div>
         <div class="ln"><b>正确答案：${q.ans}. ${at}</b></div>`;
+      if (q.imgs && q.imgs.length) {
+        const wi = document.createElement("div");
+        wi.className = "wbImgs";
+        renderImgEls(wi, q.imgs);
+        d.appendChild(wi);
+      }
       box.appendChild(d);
     });
   }
@@ -1310,24 +1339,124 @@ function deleteBank(bid){
   toast("已删除");
 }
 
+// ---------- 图片支持（IndexedDB 存图，题目里只存引用） ----------
+const IMG_DB = "feiyu_img_v1", IMG_STORE = "imgs";
+let imgDB = null;
+
+function openImgDB() {
+  return new Promise((res, rej) => {
+    if (imgDB) return res(imgDB);
+    if (!window.indexedDB) return rej(new Error("当前环境不支持图片存储"));
+    const rq = indexedDB.open(IMG_DB, 1);
+    rq.onupgradeneeded = () => {
+      if (!rq.result.objectStoreNames.contains(IMG_STORE)) rq.result.createObjectStore(IMG_STORE);
+    };
+    rq.onsuccess = () => { imgDB = rq.result; res(imgDB); };
+    rq.onerror = () => rej(rq.error);
+  });
+}
+function imgHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+  return "i" + h.toString(36) + str.length.toString(36);
+}
+function saveImgData(ref) {
+  return new Promise(res => {
+    if (!ref || typeof ref !== "string") return res(null);
+    if (!/^data:image\//i.test(ref)) return res(ref);   // 网络图/已存引用直接保留
+    const id = imgHash(ref);
+    let done = false;
+    const finish = v => { if (!done) { done = true; res(v); } };
+    const timer = setTimeout(() => finish(ref), 5000);   // IDB 不可用时退化为内联
+    openImgDB().then(db => {
+      const tx = db.transaction(IMG_STORE, "readwrite");
+      tx.objectStore(IMG_STORE).put(ref, id);
+      tx.oncomplete = () => { clearTimeout(timer); finish("img:" + id); };
+      tx.onerror = () => { clearTimeout(timer); finish(ref); };
+    }).catch(() => { clearTimeout(timer); finish(ref); });
+  });
+}
+function loadImgData(ref) {
+  return new Promise(res => {
+    if (!ref) return res(null);
+    if (ref.indexOf("img:") !== 0) return res(ref);
+    openImgDB().then(db => {
+      const rq = db.transaction(IMG_STORE, "readonly").objectStore(IMG_STORE).get(ref.slice(4));
+      rq.onsuccess = () => res(rq.result || null);
+      rq.onerror = () => res(null);
+    }).catch(() => res(null));
+  });
+}
+function renderImgEls(container, refs) {
+  if (!container) return;
+  container.innerHTML = "";
+  (refs || []).forEach(ref => {
+    if (!ref) return;
+    const im = document.createElement("img");
+    im.className = "qimg";
+    im.alt = "题图";
+    container.appendChild(im);
+    loadImgData(ref).then(d => { if (d) im.src = d; else im.style.display = "none"; });
+  });
+}
+async function persistQuestionImages(q) {
+  if (q.imgs && q.imgs.length) q.imgs = await Promise.all(q.imgs.map(saveImgData));
+  if (q.optImgs) {
+    const o = {};
+    for (const k of Object.keys(q.optImgs)) {
+      if (q.optImgs[k] && q.optImgs[k].length) o[k] = await Promise.all(q.optImgs[k].map(saveImgData));
+    }
+    q.optImgs = o;
+  }
+}
+
 function parseImportText(text){
   text = (text || "").trim();
   if (!text) return { err: "内容还是空的" };
   if (text[0] === "[" || text[0] === "{") {
     try {
       let arr = JSON.parse(text);
-      let nm = "", objSections = null;
+      let nm = "", objSections = null, topImages = {};
       if (!Array.isArray(arr)) {
         nm = String(arr.name || arr.title || arr.bank || "").trim();
         objSections = arr.sections || null;
+        topImages = arr.images || arr.imageMap || {};
         arr = arr.questions || arr.data || arr.list || [];
       }
-      const norm = o => ({
-        stem: String(o.stem || o.question || o.title || "").trim(),
-        opts: (o.opts || o.options || []).map(x => typeof x === "string" ? x : String(x.text || x.content || "")),
-        ans: String(Array.isArray(o.ans || o.answer) ? (o.ans || o.answer)[0] : (o.ans || o.answer || ""))
-              .trim().toUpperCase().slice(0, 1)
-      });
+      const pickImgs = v => {
+        if (!v) return [];
+        const list = Array.isArray(v) ? v : [v];
+        return list.map(x => {
+          const k = String(x == null ? "" : x).trim();
+          return topImages[k] ? String(topImages[k]).trim() : k;
+        }).filter(x => /^data:image\//i.test(x) || /^https?:\/\//i.test(x) || /^img:/i.test(x));
+      };
+      const splitOpts = o => {
+        const raw = o.opts || o.options || [];
+        const texts = [], oimgs = {};
+        raw.forEach((x, i) => {
+          if (typeof x === "string") { texts.push(x); return; }
+          texts.push(String(x.text || x.content || ""));
+          const im = pickImgs(x.img || x.image || x.imageUrl || x.imgs);
+          if (im.length) oimgs["ABCDE"[i]] = im;
+        });
+        return { texts, oimgs };
+      };
+      const norm = o => {
+        const { texts, oimgs } = splitOpts(o);
+        const extra = o.optImgs || o.optionImages || o.optionImgs;
+        if (extra && typeof extra === "object") {
+          Object.keys(extra).forEach(k => { oimgs[String(k).toUpperCase()] = pickImgs(extra[k]); });
+        }
+        return {
+          stem: String(o.stem || o.question || o.title || "").trim(),
+          opts: texts,
+          ans: String(Array.isArray(o.ans || o.answer) ? (o.ans || o.answer)[0] : (o.ans || o.answer || ""))
+                .trim().toUpperCase().slice(0, 1),
+          imgs: pickImgs(o.imgs || o.images || o.img || o.stemImg),
+          optImgs: oimgs
+        };
+      };
       const okQ = q => q.stem && q.opts.length >= 2 && /^[A-E]$/.test(q.ans);
 
       let sections = [];
@@ -1375,13 +1504,15 @@ function parseImportText(text){
     const line = raw.trim();
     if (line.charCodeAt(0) === 1) { flush(); pendingSec = line.slice(5); continue; }
     if (!line) { flush(); continue; }
+    const mImg = line.match(/^(?:图|图片)\s*[:：]\s*(.+)$/) || line.match(/^[\[【]图[\]】]\s*(.+)$/);
+    if (mImg && cur) { cur.imgs = cur.imgs || []; cur.imgs.push(mImg[1].trim()); continue; }
     const mAns = line.match(/^(?:答案|正确答案)\s*[:：]\s*([A-E])/i);
     const mOpt = line.match(/^([A-E])\s*[.、．)]\s*(.+)$/);
     if (mAns && cur) { cur.ans = mAns[1].toUpperCase(); closed = true; continue; }
     if (mOpt && cur && cur.opts.length < 6) { cur.opts.push(mOpt[2].trim()); continue; }
     if (!cur || closed) {
       if (cur) flush();
-      cur = { stem: line.replace(/^\d+\s*[.、．)]\s*/, ""), opts: [], ans: "" };
+      cur = { stem: line.replace(/^\d+\s*[.、．)]\s*/, ""), opts: [], ans: "", imgs: [] };
       continue;
     }
     cur.stem += line;
@@ -1421,7 +1552,7 @@ function doParse(){
   $("btnSaveImport").style.display = "";
 }
 
-function saveImportedBank(){
+async function saveImportedBank(){
   if (!pendingImport || !pendingImport.length) return;
   const d = new Date();
   const pad = n => String(n).padStart(2, "0");
@@ -1430,6 +1561,11 @@ function saveImportedBank(){
   const sections = (pendingSections && pendingSections.length)
       ? pendingSections
       : [{ name: "全部题目", qs: pendingImport }];
+  try {
+    for (const sec of sections) for (const q of (sec.qs || [])) await persistQuestionImages(q);
+  } catch (e) {
+    toast("图片保存失败：" + (e && e.message ? e.message : e));
+  }
   const bank = { bid: Date.now(), name: name, sections: sections };
   impBanks.push(bank);
   try {
@@ -1455,7 +1591,7 @@ function exportWrong(){
     const si = secOf.get(no);
     const where = si !== undefined ? "[" + SECS[si].group + " " + SECS[si].name + "] " : "";
     const your = L[answers[no]] || "（未作答）";
-    lines.push((i + 1) + ". " + where + q.stem);
+    lines.push((i + 1) + ". " + where + q.stem + ((q.imgs && q.imgs.length) ? "　[含图片]" : ""));
     q.opts.forEach((t, k) => lines.push("   " + L[k] + ". " + t));
     lines.push("   你的答案：" + your + "    正确答案：" + q.ans);
     lines.push("");
@@ -1755,7 +1891,7 @@ function todayStr() {
   return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 }
 
-function exportAllRecords() {
+async function exportAllRecords() {
   const banks = {};
   allBanks().forEach(b => {
     const id = String(bankId(b));
@@ -1766,6 +1902,23 @@ function exportAllRecords() {
       mark: load(k.mark, [])
     };
   });
+  async function collectAllImages() {
+    const ids = new Set();
+    const add = refs => (refs || []).forEach(r => {
+      if (typeof r === "string" && r.indexOf("img:") === 0) ids.add(r.slice(4));
+    });
+    (impBanks || []).forEach(b => (b.sections || []).forEach(sec => (sec.qs || []).forEach(q => {
+      add(q.imgs);
+      if (q.optImgs) Object.keys(q.optImgs).forEach(k => add(q.optImgs[k]));
+    })));
+    const out = {};
+    for (const id of ids) {
+      const d = await loadImgData("img:" + id);
+      if (d) out[id] = d;
+    }
+    return out;
+  }
+
   const payload = {
     app: "肥鱼刷题",
     format: 1,
@@ -1776,14 +1929,16 @@ function exportAllRecords() {
     importedBanks: impBanks,
     saves: saves,
     activeSave: activeSaveId,
-    settings: { theme: themeColor, mode: lightMode, submit: submitMode }
+    settings: { theme: themeColor, mode: lightMode, submit: submitMode },
+    images: (typeof collectAllImages === "function" ? await collectAllImages() : {})
   };
   const text = JSON.stringify(payload, null, 1);
   const fname = "肥鱼刷题_记录备份_" + todayStr() + ".json";
 
   if (window.AndroidBridge && AndroidBridge.exportText) {
+    const imgN = Object.keys(payload.images || {}).length;
     AndroidBridge.exportText(fname, text);
-    toast("已导出到「下载」目录");
+    toast("已导出到「下载」目录" + (imgN ? "（含 " + imgN + " 张图片）" : ""));
     return;
   }
   try {
@@ -1801,7 +1956,7 @@ function exportAllRecords() {
   }
 }
 
-function importRecordsText(text) {
+async function importRecordsText(text) {
   let d;
   try {
     d = JSON.parse(text);
@@ -1830,6 +1985,11 @@ function importRecordsText(text) {
     if (Array.isArray(d.importedBanks)) {
       impBanks = d.importedBanks;
       save(KEY_IMP, impBanks);
+    }
+    if (d.images && typeof d.images === "object") {
+      for (const key of Object.keys(d.images)) {
+        try { await saveImgData(d.images[key]); } catch (e) {}
+      }
     }
     if (Array.isArray(d.saves)) {
       saves = d.saves;
@@ -2046,6 +2206,12 @@ function refreshWrongBook(){
     d.innerHTML = `<div class="ws">${i+1}. 第 ${qlabel(q)} 题　${q.stem}</div>
       <div class="ln"><em>你的答案：${your}. ${yt}</em></div>
       <div class="ln"><b>正确答案：${q.ans}. ${at}</b></div>`;
+    if (q.imgs && q.imgs.length) {
+      const wi = document.createElement("div");
+      wi.className = "wbImgs";
+      renderImgEls(wi, q.imgs);
+      d.appendChild(wi);
+    }
     d.onclick = () => start(nos, no, true);
     box.appendChild(d);
   });
