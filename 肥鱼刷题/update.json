@@ -1,8 +1,8 @@
 {
  "name": "肥鱼刷题",
- "version": "2.7",
+ "version": "2.8",
  "file": "肥鱼刷题.html",
- "size": 514532,
- "sha256": "7b132ec310049bf1f2b5b15ea197f1a36e2435aa427fa3f9226fc33efd9454ed",
- "notes": "v2.7：支持导入带图片的题目（题图 / 选项图）。"
+ "size": 514538,
+ "sha256": "9cdfa0cdb34b6eb89c5c5518ee48f41bd1bb0899e69366bad6b3a81a197d2e2b",
+ "notes": "v2.8：选项支持 A-G（最多 7 个选项），适配组织学题库。"
 }

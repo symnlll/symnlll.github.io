@@ -468,7 +468,7 @@
     <span class="link" id="btnSaves">存档</span>
     <span class="link" id="btnUpdate">软件更新</span>
     <span class="link" id="btnReset">清空作答记录、错题本与标记</span>
-    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.7</div>
+    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.8</div>
   </section>
 
   <!-- 总览 -->
@@ -759,7 +759,7 @@ useBank(currentBankId, true);
 
 // list/idx/right/retryMode/sessionDone 已在初始化块中声明
 
-const APP_VERSION = "2.7";
+const APP_VERSION = "2.8";
 const UPDATE_BASE = "https://symnlll.github.io/" + encodeURIComponent("肥鱼刷题") + "/";
 const KEY_MODE = "physio_zzst_mode_v1";
 let lightMode = load(KEY_MODE, false);
@@ -817,7 +817,7 @@ function applyTheme(hex, silent) {
 }
 
 const $ = id => document.getElementById(id);
-const L = ["A","B","C","D","E","F"];
+const L = ["A","B","C","D","E","F","G"];
 const qlabel = q => q.label || q.no;
 
 function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("on");
@@ -1225,7 +1225,7 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown",e=>{
   if($("quiz").style.display==="none") return;
   const q=byNo.get(list[idx]);
-  if(e.key>="1"&&e.key<="6"){ const i=parseInt(e.key,10)-1; if(i<q.opts.length) pickOrChoose(i); }
+  if(e.key>="1"&&e.key<="7"){ const i=parseInt(e.key,10)-1; if(i<q.opts.length) pickOrChoose(i); }
   else if(e.key==="Enter"||e.key==="ArrowRight"){
     const sub=$("btnSubmit");
     if(sub.style.display!=="none" && !sub.disabled) submitAnswer();
@@ -1438,7 +1438,7 @@ function parseImportText(text){
           if (typeof x === "string") { texts.push(x); return; }
           texts.push(String(x.text || x.content || ""));
           const im = pickImgs(x.img || x.image || x.imageUrl || x.imgs);
-          if (im.length) oimgs["ABCDE"[i]] = im;
+          if (im.length) oimgs["ABCDEFG"[i]] = im;
         });
         return { texts, oimgs };
       };
@@ -1457,7 +1457,7 @@ function parseImportText(text){
           optImgs: oimgs
         };
       };
-      const okQ = q => q.stem && q.opts.length >= 2 && /^[A-E]$/.test(q.ans);
+      const okQ = q => q.stem && q.opts.length >= 2 && /^[A-G]$/.test(q.ans);
 
       let sections = [];
       if (objSections && objSections.length) {
@@ -1506,8 +1506,8 @@ function parseImportText(text){
     if (!line) { flush(); continue; }
     const mImg = line.match(/^(?:图|图片)\s*[:：]\s*(.+)$/) || line.match(/^[\[【]图[\]】]\s*(.+)$/);
     if (mImg && cur) { cur.imgs = cur.imgs || []; cur.imgs.push(mImg[1].trim()); continue; }
-    const mAns = line.match(/^(?:答案|正确答案)\s*[:：]\s*([A-E])/i);
-    const mOpt = line.match(/^([A-E])\s*[.、．)]\s*(.+)$/);
+    const mAns = line.match(/^(?:答案|正确答案)\s*[:：]\s*([A-G])/i);
+    const mOpt = line.match(/^([A-G])\s*[.、．)]\s*(.+)$/);
     if (mAns && cur) { cur.ans = mAns[1].toUpperCase(); closed = true; continue; }
     if (mOpt && cur && cur.opts.length < 6) { cur.opts.push(mOpt[2].trim()); continue; }
     if (!cur || closed) {
