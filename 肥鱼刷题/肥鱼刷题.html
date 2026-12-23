@@ -235,6 +235,15 @@
   .bTag{flex:0 0 auto;font-size:10.5px;color:var(--sub);background:var(--brand-tint);
     border:1px solid var(--line2);border-radius:2px;padding:3px 10px;letter-spacing:1px}
 
+  .folderHead{display:flex;align-items:center;gap:8px;margin:16px 0 4px;padding:7px 10px;
+    border-left:2px solid var(--brand);background:var(--panel3);border-radius:2px}
+  .folderHead b{flex:1;min-width:0;font-size:13px;color:var(--gold2);font-weight:600;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .folderHead span{font-size:11px;color:var(--dim)}
+  .folderHead button{background:transparent;border:1px solid var(--line);color:var(--sub);
+    border-radius:2px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .bankItem .fsel{flex:0 0 auto;max-width:92px;background:var(--panel3);border:1px solid var(--line);
+    color:var(--dim);border-radius:2px;padding:3px 4px;font-size:11px}
   /* ---------- 主题 / 明暗 ---------- */
   .themeRow{display:flex;align-items:center;gap:14px}
   .colorPick{width:60px;height:60px;flex:0 0 60px;border:none;background:none;padding:0;
@@ -450,7 +459,10 @@
     <div class="card">
       <h2>我的题库</h2>
       <div id="bankList"></div>
-      <button class="btn ghost" id="btnImport" style="margin-top:10px">导入题库</button>
+      <div class="row2" style="margin-top:10px">
+        <button class="btn ghost" id="btnNewFolder" style="margin:0;flex:1">＋ 新建文件夹</button>
+        <button class="btn ghost" id="btnImport" style="margin:0;flex:1">导入题库</button>
+      </div>
     </div>
 
     <div class="card">
@@ -477,7 +489,7 @@
     <span class="link" id="btnSaves">存档</span>
     <span class="link" id="btnUpdate">软件更新</span>
     <span class="link" id="btnReset">清空作答记录、错题本与标记</span>
-    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.9</div>
+    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.10</div>
   </section>
 
   <!-- 总览 -->
@@ -635,6 +647,10 @@
         <button class="btn" id="btnParse" style="margin:0;flex:1">解析预览</button>
       </div>
       <div id="impPreview" class="hint" style="text-align:left;margin-top:10px"></div>
+      <div class="row2" id="impFolderRow" style="margin-top:10px;display:none">
+        <select class="sel" id="impFolder" title="导入到的文件夹"></select>
+        <button class="btn ghost" id="btnImpNewFolder" style="margin:0;flex:1">新建文件夹</button>
+      </div>
       <button class="btn" id="btnSaveImport" style="display:none">确认导入</button>
     </div>
     <button class="btn ghost" id="btnImpBack" data-go="home">返回首页</button>
@@ -683,6 +699,20 @@ const KEY_SUB   = "physio_zzst_submit_v1";
 const KEY_IMP   = "physio_zzst_banks_v2";
 const KEY_IMP1  = "physio_zzst_imported_v1";
 const KEY_CUR   = "physio_zzst_curbank_v1";
+const KEY_FOLDERS    = "physio_zzst_folders_v1";
+const KEY_BANKFOLDER = "physio_zzst_bankfolder_v1";
+let bankFolders = load(KEY_FOLDERS, []) || [];
+let bankFolderMap = load(KEY_BANKFOLDER, {}) || {};
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function persistFolders() {
+  save(KEY_FOLDERS, bankFolders);
+  save(KEY_BANKFOLDER, bankFolderMap);
+}
+function folderOfBank(b) { return bankFolderMap[String(bankId(b))] || ""; }
 
 const BUILTIN = { id: "builtin", name: "生理学自测题库", builtin: true,
                   qs: DATA.questions, sections: DATA.sections };
@@ -775,7 +805,7 @@ useBank(currentBankId, true);
 
 // list/idx/right/retryMode/sessionDone 已在初始化块中声明
 
-const APP_VERSION = "2.9";
+const APP_VERSION = "2.10";
 const UPDATE_BASE = "https://symnlll.github.io/" + encodeURIComponent("肥鱼刷题") + "/";
 const KEY_MODE = "physio_zzst_mode_v1";
 let lightMode = load(KEY_MODE, false);
@@ -850,7 +880,7 @@ function show(id){ ["home","overview","quiz","result","wrongbook","importer","up
 function accuracy(){
   const done = Object.keys(answers).filter(no => byNo.has(+no));
   if (!done.length) return null;
-  const ok = done.filter(no => byNo.has(+no) && L[answers[no]] === byNo.get(+no).ans).length;
+  const ok = done.filter(no => byNo.has(+no) && isRight(byNo.get(+no), answers[no])).length;
   return Math.round(ok / done.length * 100);
 }
 
@@ -900,7 +930,7 @@ function cellEl(no){
   const d = document.createElement("div");
   d.className = "cell";
   if (answers[no] !== undefined) {
-    if (L[answers[no]] === byNo.get(no).ans) d.classList.add("done");
+    if (isRight(byNo.get(no), answers[no])) d.classList.add("done");
     else d.classList.add("wrong");
   }
   if (markSet.has(no)) d.classList.add("marked");
@@ -960,6 +990,21 @@ function startWrong(){ const nos=[...wrongSet].filter(n=>byNo.has(n)).sort((a,b)
 function startMarked(){ const nos=[...markSet].filter(n=>byNo.has(n)).sort((a,b)=>a-b);
   if(!nos.length){toast("还没有标记的题目");return;} start(nos); }
 
+function isMultiQ(q){ return !!(q && q.ans && q.ans.length > 1); }
+function ansLetters(v){
+  if (v === undefined || v === null) return "";
+  if (typeof v === "string") return v.toUpperCase();
+  return L[v] || "";
+}
+function isRight(q, v){ return ansLetters(v) === q.ans; }
+function optTexts(q, letters){
+  return String(letters || "").split("").map(ch => q.opts[L.indexOf(ch)] || "").filter(Boolean).join("；");
+}
+function sortLetters(str){
+  return String(str || "").toUpperCase().replace(/[^A-G]/g, "")
+    .split("").filter((c, i, a) => a.indexOf(c) === i).sort().join("");
+}
+
 function effAnswered(q){
   if (answers[q.no] === undefined) return false;
   return !(retryMode && !sessionDone.has(q.no));
@@ -967,7 +1012,7 @@ function effAnswered(q){
 
 function render(){
   const q = byNo.get(list[idx]);
-  $("qNo").textContent = "第 " + qlabel(q) + " 题";
+  $("qNo").textContent = "第 " + qlabel(q) + " 题" + (isMultiQ(q) ? "（多选）" : "");
   const si = secOf.get(q.no);
   $("qMetaRight").textContent = (si !== undefined ? SECS[si].name.replace(/^第.节\s*/, "") + "　" : "")
     + (idx+1) + " / " + list.length;
@@ -990,7 +1035,7 @@ function render(){
   if (markSet.has(q.no)) { mk.classList.add("on"); mk.textContent = "★ 已标记"; }
   else { mk.classList.remove("on"); mk.textContent = "☆ 标记"; }
 
-  picked = null;
+  picked = isMultiQ(q) ? [] : null;
   const answered = effAnswered(q);
 
   const box = $("qOpts"); box.innerHTML = "";
@@ -1016,10 +1061,10 @@ function render(){
   if (answered) applyAnswer(q, answers[q.no]);
 
   const sub = $("btnSubmit");
-  if (submitMode && !answered) {
+  if ((submitMode || isMultiQ(q)) && !answered) {
     sub.style.display = "";
     sub.disabled = true;
-    sub.textContent = "提交答案";
+    sub.textContent = isMultiQ(q) ? "提交答案（多选）" : "提交答案";
   } else {
     sub.style.display = "none";
   }
@@ -1032,9 +1077,17 @@ function render(){
 function pickOrChoose(i){
   const q = byNo.get(list[idx]);
   if (effAnswered(q)) return;                   // 已判定，不再响应
+  const btns = $("qOpts").querySelectorAll(".opt");
+  if (isMultiQ(q)) {                            // 多选：点一下切换选中
+    if (!Array.isArray(picked)) picked = [];
+    const at = picked.indexOf(i);
+    if (at >= 0) picked.splice(at, 1); else picked.push(i);
+    btns.forEach((b, k) => b.classList.toggle("sel", picked.indexOf(k) >= 0));
+    $("btnSubmit").disabled = picked.length === 0;
+    return;
+  }
   if (!submitMode) { commit(q, i); return; }    // 立即判定模式
   picked = i;                                    // 手动提交模式：只记录
-  const btns = $("qOpts").querySelectorAll(".opt");
   btns.forEach((b,k)=> b.classList.toggle("sel", k===i));
   $("btnSubmit").disabled = false;
 }
@@ -1042,6 +1095,11 @@ function pickOrChoose(i){
 function submitAnswer(){
   const q = byNo.get(list[idx]);
   if (effAnswered(q)) return;
+  if (isMultiQ(q)) {
+    if (!picked || !picked.length) { toast("先选选项再提交"); return; }
+    commit(q, picked);
+    return;
+  }
   if (picked === null) { toast("先选一个选项再提交"); return; }
   commit(q, picked);
 }
@@ -1076,42 +1134,52 @@ function checkSectionCleared(qNo) {
   playZhan("本节已斩 · " + short);
 }
 
-function commit(q, i){
-  answers[q.no] = i;
+function commit(q, choice){
+  const multi = isMultiQ(q);
+  const val = multi
+      ? (Array.isArray(choice) ? choice.slice().sort((a, b) => a - b).map(k => L[k]).join("") : sortLetters(choice))
+      : choice;
+  answers[q.no] = val;
   sessionDone.add(q.no);
-  if (L[i] === q.ans) { right++; wrongSet.delete(q.no); } else { wrongSet.add(q.no); }
+  if (isRight(q, val)) { right++; wrongSet.delete(q.no); } else { wrongSet.add(q.no); }
   saveWrong(); saveAnswers();
   scheduleAutoSave();
   $("btnSubmit").style.display = "none";
-  applyAnswer(q, i);
+  applyAnswer(q, val);
   $("btnNext").disabled = false;
   try{ $("qFb").scrollIntoView({behavior:"smooth",block:"nearest"}); }catch(e){}
   checkSectionCleared(q.no);
 }
 
 function applyAnswer(q, chosen){
-  const ansIdx = L.indexOf(q.ans);
+  const chosenStr = ansLetters(chosen);
   const btns = $("qOpts").querySelectorAll(".opt");
-  btns.forEach((b,i)=>{
-    b.disabled=true;
-    if(i===ansIdx) b.classList.add("right");
-    else if(i===chosen) b.classList.add("wrong");
+  btns.forEach((b, i) => {
+    const letter = L[i];
+    b.disabled = true;
+    const isAns = q.ans.indexOf(letter) >= 0;
+    const isChosen = chosenStr.indexOf(letter) >= 0;
+    if (isAns) b.classList.add("right");
+    else if (isChosen) b.classList.add("wrong");
     else b.classList.add("muted");
-    if(i===chosen) b.classList.add("sel");
+    if (isChosen) b.classList.add("sel");
   });
-  const fb=$("qFb");
-  if(chosen===ansIdx){ fb.className="fb ok"; fb.innerHTML=`<b>回答正确</b>　正确答案：${q.ans}`; }
-  else { fb.className="fb no";
-    fb.innerHTML=`<b>回答错误</b>　你选了 ${L[chosen]}，正确答案：<b>${q.ans}</b>`; }
-  $("btnNext").disabled=false;
+  const fb = $("qFb");
+  if (chosenStr === q.ans) {
+    fb.className = "fb ok";
+    fb.innerHTML = `<b>回答正确</b>　正确答案：${q.ans}`;
+  } else {
+    fb.className = "fb no";
+    fb.innerHTML = `<b>回答错误</b>　你选了 ${chosenStr || "（未选）"}，正确答案：<b>${q.ans}</b>`;
+  }
+  $("btnNext").disabled = false;
 }
 
 function revealAnswer(){
   const q = byNo.get(list[idx]);
   if (effAnswered(q)) return;                   // 已作答就无需再显示
-  const ansIdx = L.indexOf(q.ans);
   const btns = $("qOpts").querySelectorAll(".opt");
-  btns.forEach((b, i) => { b.classList.toggle("right", i === ansIdx); });
+  btns.forEach((b, i) => { if (q.ans.indexOf(L[i]) >= 0) b.classList.add("right"); });
   const fb = $("qFb");
   fb.className = "fb ok";
   fb.innerHTML = `<b>正确答案：${q.ans}</b>　（本题未作答，不计入成绩）`;
@@ -1142,7 +1210,7 @@ function finish(){
   $("rScore").textContent=right; $("rTotal").textContent=total;
   const pct=Math.round(right/total*100);
   $("rTip").textContent=`正确率 ${pct}%　本轮错 ${total-right} 题`;
-  const wrongs=list.filter(n=>answers[n]!==undefined && L[answers[n]]!==byNo.get(n).ans).map(n=>byNo.get(n));
+  const wrongs=list.filter(n=>answers[n]!==undefined && !isRight(byNo.get(n), answers[n])).map(n=>byNo.get(n));
   const card=$("rWrongCard"), box=$("rWrongList");
   box.innerHTML="";
   if(!wrongs.length){ card.style.display="none"; }
@@ -1150,9 +1218,9 @@ function finish(){
     card.style.display="";
     wrongs.forEach(q=>{
       const d=document.createElement("div"); d.className="wrongitem";
-      const your=L[answers[q.no]], yt=q.opts[L.indexOf(your)]||"", at=q.opts[L.indexOf(q.ans)]||"";
-      d.innerHTML=`<div class="ws">${qlabel(q)}. ${q.stem}</div>
-        <div class="ln"><em>你的答案：${your}. ${yt}</em></div>
+      const your=ansLetters(answers[q.no]), yt=optTexts(q, your), at=optTexts(q, q.ans);
+      d.innerHTML=`<div class="ws">${qlabel(q)}. ${isMultiQ(q) ? "【多选】" : ""}${q.stem}</div>
+        <div class="ln"><em>你的答案：${your || "（未作答）"}. ${yt}</em></div>
         <div class="ln"><b>正确答案：${q.ans}. ${at}</b></div>`;
       if (q.imgs && q.imgs.length) {
         const wi = document.createElement("div");
@@ -1178,7 +1246,9 @@ $("btnWbRedo").onclick=startWrong;
 $("btnWbHome").onclick=goHome;
 $("btnSubmit").onclick=submitAnswer;
 $("btnPick").onclick=pickRandom;
-$("btnImport").onclick=()=>{ pendingImport=null; pendingName=null; pendingSections=[]; $("impText").value=""; $("impPreview").innerHTML=""; $("btnSaveImport").style.display="none"; refreshImpList(); obBanks=[]; $("obList").innerHTML=""; $("obStatus").textContent="正在加载题库列表…"; show("importer"); loadOnlineBanks(); };
+$("btnNewFolder").onclick=newFolder;
+$("btnImpNewFolder").onclick=()=>{ const n=createFolderInteractive(); if(n){ refreshImpFolderSelect(n); toast("已创建文件夹："+n); } };
+$("btnImport").onclick=()=>{ pendingImport=null; pendingName=null; pendingSections=[]; $("impText").value=""; $("impPreview").innerHTML=""; $("btnSaveImport").style.display="none"; refreshImpList(); obBanks=[]; $("obList").innerHTML=""; $("obStatus").textContent="正在加载题库列表…"; $("impFolderRow").style.display="none"; show("importer"); loadOnlineBanks(); };
 $("btnObRefresh").onclick=()=>loadOnlineBanks(true);
 $("btnImpBack").onclick=goHome;
 $("btnParse").onclick=doParse;
@@ -1316,37 +1386,118 @@ let pendingImport = null;
 let pendingName = null;
 let pendingSections = [];
 
+function bankRow(b) {
+  const active = String(bankId(b)) === String(currentBankId);
+  const row = document.createElement("div");
+  row.className = "bankItem" + (active ? " on" : "");
+  const secCount = b.builtin ? b.sections.length : (b.sections || []).length;
+  row.innerHTML = `<div class="bi">
+      <b>${escHtml(b.name)}</b>
+      <span>${bankQCount(b)} 题 · ${secCount} 节${active ? " · 使用中" : ""}</span>
+    </div>
+    <select class="fsel" title="移动到文件夹"></select>
+    ${active ? '<span class="bTag">当前</span>' : '<button class="bUse">切换</button>'}
+    ${b.builtin ? "" : '<button class="delBtn">删除</button>'}`;
+  const sel = row.querySelector(".fsel");
+  sel.innerHTML = '<option value="">未分组</option>' +
+    bankFolders.map(f => '<option value="' + escHtml(f) + '">' + escHtml(f) + '</option>').join("");
+  sel.value = folderOfBank(b);
+  sel.onchange = () => {
+    const id = String(bankId(b));
+    if (sel.value) bankFolderMap[id] = sel.value; else delete bankFolderMap[id];
+    persistFolders();
+    refreshImpList();
+    toast(sel.value ? "已移到文件夹：" + sel.value : "已移出文件夹");
+  };
+  const useBtn = row.querySelector(".bUse");
+  if (useBtn) useBtn.onclick = ev => {
+    ev.stopPropagation();
+    useBank(bankId(b));
+    refreshHome();
+  };
+  const del = row.querySelector(".delBtn");
+  if (del) del.onclick = ev => { ev.stopPropagation(); deleteBank(b.bid); };
+  return row;
+}
+
 function refreshImpList(){
   const box = $("bankList");
   if (!box) return;
   box.innerHTML = "";
+  const groups = bankFolders.map(f => ({ name: f, banks: [] }));
+  const ungrouped = { name: "", banks: [] };
   allBanks().forEach(b => {
-    const active = String(bankId(b)) === String(currentBankId);
-    const row = document.createElement("div");
-    row.className = "bankItem" + (active ? " on" : "");
-    const secCount = b.builtin ? b.sections.length : (b.sections || []).length;
-    row.innerHTML = `<div class="bi">
-        <b>${b.name}</b>
-        <span>${bankQCount(b)} 题 · ${secCount} 节${active ? " · 使用中" : ""}</span>
-      </div>
-      ${active ? '<span class="bTag">当前</span>' : '<button class="bUse">切换</button>'}
-      ${b.builtin ? "" : '<button class="delBtn">删除</button>'}`;
-    const useBtn = row.querySelector(".bUse");
-    if (useBtn) useBtn.onclick = ev => {
-      ev.stopPropagation();
-      useBank(bankId(b));
-      refreshHome();
-    };
-    const del = row.querySelector(".delBtn");
-    if (del) del.onclick = ev => { ev.stopPropagation(); deleteBank(b.bid); };
-    box.appendChild(row);
+    const f = folderOfBank(b);
+    const g = f ? groups.find(x => x.name === f) : null;
+    if (g) g.banks.push(b); else ungrouped.banks.push(b);
   });
+  if (ungrouped.banks.length) groups.push(ungrouped);
+  groups.forEach(g => {
+    if (g.name) {
+      const h = document.createElement("div");
+      h.className = "folderHead";
+      h.innerHTML = `<b>📁 ${escHtml(g.name)}</b><span>${g.banks.length} 个题库</span>
+        <button data-a="ren">改名</button><button data-a="del">删除</button>`;
+      h.querySelector('[data-a="ren"]').onclick = () => renameFolder(g.name);
+      h.querySelector('[data-a="del"]').onclick = () => deleteFolder(g.name);
+      box.appendChild(h);
+    } else if (bankFolders.length) {
+      const h = document.createElement("div");
+      h.className = "folderHead";
+      h.innerHTML = `<b>未分组</b><span>${g.banks.length} 个题库</span>`;
+      box.appendChild(h);
+    }
+    g.banks.forEach(b => box.appendChild(bankRow(b)));
+  });
+  if (!allBanks().length) box.innerHTML = '<div class="hint">还没有题库</div>';
+}
+
+// ---------- 文件夹操作 ----------
+function createFolderInteractive() {
+  const raw = prompt("文件夹名称（最多 20 字）");
+  if (raw === null) return "";
+  const name = raw.trim().slice(0, 20);
+  if (!name) return "";
+  if (bankFolders.indexOf(name) >= 0) { toast("已有同名文件夹"); return name; }
+  bankFolders.push(name);
+  persistFolders();
+  return name;
+}
+
+function newFolder() {
+  const name = createFolderInteractive();
+  if (name) { refreshImpList(); toast("已创建文件夹：" + name); }
+}
+
+function renameFolder(old) {
+  const raw = prompt("把文件夹「" + old + "」改名为：", old);
+  if (raw === null) return;
+  const name = raw.trim().slice(0, 20);
+  if (!name) return;
+  if (name !== old && bankFolders.indexOf(name) >= 0) { toast("已有同名文件夹"); return; }
+  const i = bankFolders.indexOf(old);
+  if (i < 0) return;
+  bankFolders[i] = name;
+  Object.keys(bankFolderMap).forEach(k => { if (bankFolderMap[k] === old) bankFolderMap[k] = name; });
+  persistFolders();
+  refreshImpList();
+  toast("已改名");
+}
+
+function deleteFolder(name) {
+  if (!confirm("删除文件夹「" + name + "」？里面的题库会回到未分组，不会被删除。")) return;
+  bankFolders = bankFolders.filter(f => f !== name);
+  Object.keys(bankFolderMap).forEach(k => { if (bankFolderMap[k] === name) delete bankFolderMap[k]; });
+  persistFolders();
+  refreshImpList();
+  toast("已删除文件夹");
 }
 
 function deleteBank(bid){
   if (!confirm("删除这个题库？它的作答记录、错题本也会一起删除。")) return;
   impBanks = impBanks.filter(b => b.bid !== bid);
   try { localStorage.setItem(KEY_IMP, JSON.stringify(impBanks)); } catch (e) {}
+  if (bankFolderMap[String(bid)]) { delete bankFolderMap[String(bid)]; persistFolders(); }
   try {
     const k = bankKeys(bid);
     localStorage.removeItem(k.done); localStorage.removeItem(k.wrong); localStorage.removeItem(k.mark);
@@ -1449,7 +1600,10 @@ function parseImportText(text){
         }).filter(x => /^data:image\//i.test(x) || /^https?:\/\//i.test(x) || /^img:/i.test(x));
       };
       const splitOpts = o => {
-        const raw = o.opts || o.options || [];
+        let raw = o.opts || o.options || [];
+        if (raw && !Array.isArray(raw) && typeof raw === "object") {
+          raw = Object.keys(raw).sort().map(k => ({ text: raw[k] }));
+        }
         const texts = [], oimgs = {};
         raw.forEach((x, i) => {
           if (typeof x === "string") { texts.push(x); return; }
@@ -1468,13 +1622,14 @@ function parseImportText(text){
         return {
           stem: String(o.stem || o.question || o.title || "").trim(),
           opts: texts,
-          ans: String(Array.isArray(o.ans || o.answer) ? (o.ans || o.answer)[0] : (o.ans || o.answer || ""))
-                .trim().toUpperCase().slice(0, 1),
+          ans: sortLetters(Array.isArray(o.ans || o.answer)
+                ? (o.ans || o.answer).join("") : (o.ans || o.answer || "")),
           imgs: pickImgs(o.imgs || o.images || o.img || o.stemImg),
           optImgs: oimgs
         };
       };
-      const okQ = q => q.stem && q.opts.length >= 2 && /^[A-G]$/.test(q.ans);
+      const okQ = q => q.stem && q.opts.length >= 2 && /^[A-G]+$/.test(q.ans) &&
+        q.ans.split("").every(c => L.indexOf(c) < q.opts.length);
 
       let sections = [];
       if (objSections && objSections.length) {
@@ -1523,9 +1678,9 @@ function parseImportText(text){
     if (!line) { flush(); continue; }
     const mImg = line.match(/^(?:图|图片)\s*[:：]\s*(.+)$/) || line.match(/^[\[【]图[\]】]\s*(.+)$/);
     if (mImg && cur) { cur.imgs = cur.imgs || []; cur.imgs.push(mImg[1].trim()); continue; }
-    const mAns = line.match(/^(?:答案|正确答案)\s*[:：]\s*([A-G])/i);
+    const mAns = line.match(/^(?:答案|正确答案)\s*[:：]\s*([A-G]+)/i);
     const mOpt = line.match(/^([A-G])\s*[.、．)]\s*(.+)$/);
-    if (mAns && cur) { cur.ans = mAns[1].toUpperCase(); closed = true; continue; }
+    if (mAns && cur) { cur.ans = sortLetters(mAns[1]); closed = true; continue; }
     if (mOpt && cur && cur.opts.length < 6) { cur.opts.push(mOpt[2].trim()); continue; }
     if (!cur || closed) {
       if (cur) flush();
@@ -1639,6 +1794,7 @@ function doParse(){
   if (res.err) {
     pv.innerHTML = '<span style="color:#c62828">' + res.err + "</span>";
     $("btnSaveImport").style.display = "none";
+    if ($("impFolderRow")) $("impFolderRow").style.display = "none";
     pendingImport = null;
     return;
   }
@@ -1652,6 +1808,19 @@ function doParse(){
     : "";
   pv.innerHTML = "解析出 <b>" + res.qs.length + "</b> 题" + secLine + "<br>" + sample;
   $("btnSaveImport").style.display = "";
+  if ($("impFolderRow")) {
+    refreshImpFolderSelect();
+    $("impFolderRow").style.display = "";
+  }
+}
+
+function refreshImpFolderSelect(keep) {
+  const sel = $("impFolder");
+  if (!sel) return;
+  const cur = keep !== undefined ? keep : sel.value;
+  sel.innerHTML = '<option value="">未分组</option>' +
+    bankFolders.map(f => '<option value="' + escHtml(f) + '">' + escHtml(f) + '</option>').join("");
+  sel.value = (cur && bankFolders.indexOf(cur) >= 0) ? cur : "";
 }
 
 async function saveImportedBank(){
@@ -1677,10 +1846,13 @@ async function saveImportedBank(){
     impBanks.pop();
     return;
   }
+  const fold = ($("impFolder") && $("impFolder").value) || "";
+  if (fold) { bankFolderMap[String(bank.bid)] = fold; persistFolders(); }
   useBank(bank.bid, true);
   refreshHome();
   show("home");
-  toast("已导入 " + bankQCount(bank) + " 题（" + sections.length + " 节）");
+  toast("已导入 " + bankQCount(bank) + " 题（" + sections.length + " 节）" +
+        (fold ? "，存到文件夹：" + fold : ""));
 }
 
 // ---------- 错题导出 ----------
@@ -1692,8 +1864,8 @@ function exportWrong(){
     const q = byNo.get(no);
     const si = secOf.get(no);
     const where = si !== undefined ? "[" + SECS[si].group + " " + SECS[si].name + "] " : "";
-    const your = L[answers[no]] || "（未作答）";
-    lines.push((i + 1) + ". " + where + q.stem + ((q.imgs && q.imgs.length) ? "　[含图片]" : ""));
+    const your = ansLetters(answers[no]) || "（未作答）";
+    lines.push((i + 1) + ". " + where + (isMultiQ(q) ? "【多选】" : "") + q.stem + ((q.imgs && q.imgs.length) ? "　[含图片]" : ""));
     q.opts.forEach((t, k) => lines.push("   " + L[k] + ". " + t));
     lines.push("   你的答案：" + your + "    正确答案：" + q.ans);
     lines.push("");
@@ -1757,7 +1929,7 @@ function snapshotBank(id) {
   const qs = bankQuestionsFor(bank);
   const qmap = new Map(qs.map(q => [q.no, q]));
   const doneNos = Object.keys(done).map(Number).filter(n => qmap.has(n));
-  const rightN = doneNos.filter(n => L[done[n]] === qmap.get(n).ans).length;
+  const rightN = doneNos.filter(n => ansLetters(done[n]) === qmap.get(n).ans).length;
   return {
     name: bank.name,
     total: qs.length,
@@ -2031,6 +2203,8 @@ async function exportAllRecords() {
     importedBanks: impBanks,
     saves: saves,
     activeSave: activeSaveId,
+    folders: bankFolders,
+    bankFolders: bankFolderMap,
     settings: { theme: themeColor, mode: lightMode, submit: submitMode },
     images: (typeof collectAllImages === "function" ? await collectAllImages() : {})
   };
@@ -2096,6 +2270,14 @@ async function importRecordsText(text) {
     if (Array.isArray(d.saves)) {
       saves = d.saves;
       save(KEY_SAVES, saves);
+    }
+    if (Array.isArray(d.folders)) {
+      bankFolders = d.folders.map(String);
+      save(KEY_FOLDERS, bankFolders);
+    }
+    if (d.bankFolders && typeof d.bankFolders === "object") {
+      bankFolderMap = d.bankFolders;
+      save(KEY_BANKFOLDER, bankFolderMap);
     }
     if (d.currentBank) save(KEY_CUR, d.currentBank);
     if (d.activeSave !== undefined) save(KEY_ACTIVE, d.activeSave);
@@ -2300,12 +2482,12 @@ function refreshWrongBook(){
   $("btnWbRedo").style.display = "";
   nos.forEach((no, i) => {
     const q = byNo.get(no);
-    const your = L[answers[no]] || "";
-    const yt = q.opts[L.indexOf(your)] || "";
-    const at = q.opts[L.indexOf(q.ans)] || "";
+    const your = ansLetters(answers[no]);
+    const yt = optTexts(q, your);
+    const at = optTexts(q, q.ans);
     const d = document.createElement("div");
     d.className = "wbItem";
-    d.innerHTML = `<div class="ws">${i+1}. 第 ${qlabel(q)} 题　${q.stem}</div>
+    d.innerHTML = `<div class="ws">${i+1}. 第 ${qlabel(q)} 题${isMultiQ(q) ? "【多选】" : ""}　${q.stem}</div>
       <div class="ln"><em>你的答案：${your}. ${yt}</em></div>
       <div class="ln"><b>正确答案：${q.ans}. ${at}</b></div>`;
     if (q.imgs && q.imgs.length) {

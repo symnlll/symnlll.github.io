@@ -57,12 +57,28 @@
    "note": "实验课专项"
   },
   {
+   "name": "生物化学·细胞与分子实验I",
+   "file": "生物化学_细胞与分子实验I_导入.json",
+   "size": 114136,
+   "questions": 338,
+   "sections": 15,
+   "note": "与上一行同一批题（按 docx 命名）"
+  },
+  {
    "name": "生物化学·学习通作业题库（01-16）",
    "file": "生物化学_学习通作业题库_导入.json",
    "size": 50789,
    "questions": 160,
    "sections": 16,
    "note": "01-16 次作业"
+  },
+  {
+   "name": "周四政治课·学习通题库",
+   "file": "周四政治课题库_导入.json",
+   "size": 156246,
+   "questions": 411,
+   "sections": 18,
+   "note": ""
   }
  ]
 }
