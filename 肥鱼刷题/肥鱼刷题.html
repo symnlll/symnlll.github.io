@@ -344,6 +344,15 @@
   .wbImgs .qimg{max-height:180px}
   .wrongitem .qimg{max-height:200px}
   .wrongitem .ln .qimg{margin-top:6px}
+  .obItem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--panel2);
+    border-radius:4px;padding:10px 12px;margin:8px 0}
+  .obItem .obI{flex:1;min-width:0}
+  .obItem .obI b{display:block;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .obItem .obI span{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+  .obItem .obBtn{flex:0 0 auto;background:var(--brand-tint);border:1px solid var(--brand);color:var(--sub);
+    border-radius:3px;padding:8px 12px;font-size:12.5px;cursor:pointer}
+  .obItem .obBtn:disabled{opacity:.5;cursor:default}
   /* ---------- 「斩」动画 ---------- */
   #zhan{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;
     background:radial-gradient(circle at 50% 45%,rgba(12,10,8,.90),rgba(3,3,4,.985));
@@ -468,7 +477,7 @@
     <span class="link" id="btnSaves">存档</span>
     <span class="link" id="btnUpdate">软件更新</span>
     <span class="link" id="btnReset">清空作答记录、错题本与标记</span>
-    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.8</div>
+    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.9</div>
   </section>
 
   <!-- 总览 -->
@@ -604,6 +613,13 @@
   <section id="importer" style="display:none">
     <div class="card">
       <h2>导入题库</h2>
+      <h2 style="margin-top:6px;font-size:14px">线上下载题库</h2>
+      <div class="hint" style="text-align:left;margin-bottom:8px">
+        从 <b>symnlll.github.io/肥鱼刷题/</b> 选一个题库下载：下载后先在下面预览，确认无误再点“确认导入”。
+      </div>
+      <div id="obStatus" class="impItem" style="margin-bottom:8px">尚未加载题库列表</div>
+      <div id="obList"></div>
+      <button class="btn ghost" id="btnObRefresh" style="margin-bottom:14px">刷新题库列表</button>
       <div class="hint" style="text-align:left;margin-bottom:10px">
         支持两种格式：<br>
         ① <b>文本</b>：题干一行 → 选项每行「A. …」→「答案：B」，题目之间空一行；要加题图就在题干后写一行「图：https://… 或 data:image/…」<br>
@@ -759,7 +775,7 @@ useBank(currentBankId, true);
 
 // list/idx/right/retryMode/sessionDone 已在初始化块中声明
 
-const APP_VERSION = "2.8";
+const APP_VERSION = "2.9";
 const UPDATE_BASE = "https://symnlll.github.io/" + encodeURIComponent("肥鱼刷题") + "/";
 const KEY_MODE = "physio_zzst_mode_v1";
 let lightMode = load(KEY_MODE, false);
@@ -1162,7 +1178,8 @@ $("btnWbRedo").onclick=startWrong;
 $("btnWbHome").onclick=goHome;
 $("btnSubmit").onclick=submitAnswer;
 $("btnPick").onclick=pickRandom;
-$("btnImport").onclick=()=>{ pendingImport=null; pendingName=null; pendingSections=[]; $("impText").value=""; $("impPreview").innerHTML=""; $("btnSaveImport").style.display="none"; refreshImpList(); show("importer"); };
+$("btnImport").onclick=()=>{ pendingImport=null; pendingName=null; pendingSections=[]; $("impText").value=""; $("impPreview").innerHTML=""; $("btnSaveImport").style.display="none"; refreshImpList(); obBanks=[]; $("obList").innerHTML=""; $("obStatus").textContent="正在加载题库列表…"; show("importer"); loadOnlineBanks(); };
+$("btnObRefresh").onclick=()=>loadOnlineBanks(true);
 $("btnImpBack").onclick=goHome;
 $("btnParse").onclick=doParse;
 $("btnSaveImport").onclick=saveImportedBank;
@@ -1529,6 +1546,91 @@ function parseImportText(text){
   });
   qs.forEach(q => { delete q._sec; });
   return { sections: sections, qs: qs, name: textName };
+}
+
+// ---------- 线上下载题库 ----------
+const BANK_LIST_FILE = "banks.json";
+const BANK_BASE = UPDATE_BASE + encodeURIComponent("题库") + "/";
+let obBanks = [];
+
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n <= 0) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return Math.round(n / 1024) + " KB";
+  return (n / 1024 / 1024).toFixed(1) + " MB";
+}
+
+async function loadOnlineBanks(manual) {
+  const st = $("obStatus"), list = $("obList");
+  if (manual) st.innerHTML = "正在刷新题库列表…";
+  try {
+    const res = await fetch(BANK_BASE + BANK_LIST_FILE + "?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const arr = Array.isArray(data) ? data : (data.banks || data.list || []);
+    obBanks = (arr || []).filter(x => x && x.file);
+    if (!obBanks.length) throw new Error("列表里还没有题库");
+    renderOnlineBanks();
+    st.innerHTML = "共 <b>" + obBanks.length + "</b> 个题库可选（symnlll.github.io/肥鱼刷题/）";
+  } catch (e) {
+    if (!obBanks.length) {
+      st.innerHTML = "暂时没拿到题库列表";
+      list.innerHTML = '<div class="hint" style="text-align:left">需要联网，且 ' + BANK_BASE +
+        BANK_LIST_FILE + ' 已上传到 GitHub Pages。也可用下方的“选择文件”导入本地题库。</div>';
+    } else {
+      st.innerHTML = '<span style="color:#c62828">刷新失败：' + (e && e.message ? e.message : e) + "</span>";
+    }
+  }
+}
+
+function renderOnlineBanks() {
+  const box = $("obList");
+  box.innerHTML = "";
+  obBanks.forEach((b, i) => {
+    const meta = [];
+    if (b.questions) meta.push(b.questions + " 题");
+    if (b.sections) meta.push(b.sections + " 节");
+    if (b.size) meta.push(fmtSize(b.size));
+    const d = document.createElement("div");
+    d.className = "obItem";
+    d.innerHTML = `<div class="obI"><b></b><span></span></div><button class="obBtn">下载并预览</button>`;
+    d.querySelector("b").textContent = b.name || b.file;
+    d.querySelector("span").textContent = meta.join(" · ") + (b.note ? " · " + b.note : "");
+    d.querySelector(".obBtn").onclick = () => downloadOnlineBank(i);
+    box.appendChild(d);
+  });
+}
+
+async function downloadOnlineBank(i) {
+  const b = obBanks[i];
+  if (!b) return;
+  const all = $("obList").querySelectorAll(".obBtn");
+  const cur = all[i];
+  const st = $("obStatus");
+  if (cur) { cur.disabled = true; cur.textContent = "下载中…"; }
+  st.innerHTML = "正在下载 <b>" + (b.name || b.file) + "</b>…";
+  try {
+    const res = await fetch(BANK_BASE + encodeURIComponent(b.file) + "?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    if (!text || text.length < 10) throw new Error("文件是空的");
+    if (text[0] !== "[" && text[0] !== "{") throw new Error("下载到的不是题库文件");
+    pendingImport = null; pendingSections = []; pendingName = (b.name || "").trim() || null;
+    $("impText").value = text;
+    doParse();
+    if (!pendingImport) {
+      st.innerHTML = '<span style="color:#c62828">下载完成，但解析失败：请检查这个题库文件</span>';
+    } else {
+      st.innerHTML = "已下载 <b>" + (b.name || b.file) + "</b>：" + pendingImport.length +
+        " 题，已在下方预览，确认无误后点“确认导入”";
+      $("impPreview").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  } catch (e) {
+    st.innerHTML = '<span style="color:#c62828">下载失败：' + (e && e.message ? e.message : e) + "</span>";
+  } finally {
+    if (cur) { cur.disabled = false; cur.textContent = "下载并预览"; }
+  }
 }
 
 function doParse(){
