@@ -150,6 +150,8 @@
   .fb.ok{display:block;background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-text)}
   .fb.no{display:block;background:var(--no-bg);border-color:var(--no-line);color:var(--no-text)}
   .fb b{color:var(--title)}
+  .fb.qa{display:block;background:var(--panel2);border-color:var(--line);color:var(--dim)}
+  .qaAns{white-space:pre-wrap;line-height:1.75;margin-top:6px;font-size:13.5px}
   .nav{display:flex;gap:10px;margin-top:16px}
   .nav .btn{margin:0}
 
@@ -489,7 +491,7 @@
     <span class="link" id="btnSaves">存档</span>
     <span class="link" id="btnUpdate">软件更新</span>
     <span class="link" id="btnReset">清空作答记录、错题本与标记</span>
-    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.10</div>
+    <div class="hint" id="footHint">进度、错题与标记保存在本机浏览器，换设备不同步　·　v2.11</div>
   </section>
 
   <!-- 总览 -->
@@ -780,6 +782,7 @@ function useBank(id, silent) {
         const no = (si + 1) * 100000 + qi + 1;
         QS.push({ no: no, label: String(qi + 1), ch: 0, sec: si + 1, type: "single",
                   stem: q.stem, opts: q.opts, ans: q.ans,
+                  qtype: q.qtype || "", answer: q.answer || "",
                   imgs: q.imgs || [], optImgs: q.optImgs || null });
         nos.push(no);
       });
@@ -805,7 +808,7 @@ useBank(currentBankId, true);
 
 // list/idx/right/retryMode/sessionDone 已在初始化块中声明
 
-const APP_VERSION = "2.10";
+const APP_VERSION = "2.11";
 const UPDATE_BASE = "https://symnlll.github.io/" + encodeURIComponent("肥鱼刷题") + "/";
 const KEY_MODE = "physio_zzst_mode_v1";
 let lightMode = load(KEY_MODE, false);
@@ -878,7 +881,7 @@ function show(id){ ["home","overview","quiz","result","wrongbook","importer","up
   window.scrollTo({top:0,behavior:"instant"}); }
 
 function accuracy(){
-  const done = Object.keys(answers).filter(no => byNo.has(+no));
+  const done = Object.keys(answers).filter(no => byNo.has(+no) && !isQA(byNo.get(+no)));
   if (!done.length) return null;
   const ok = done.filter(no => byNo.has(+no) && isRight(byNo.get(+no), answers[no])).length;
   return Math.round(ok / done.length * 100);
@@ -930,7 +933,7 @@ function cellEl(no){
   const d = document.createElement("div");
   d.className = "cell";
   if (answers[no] !== undefined) {
-    if (isRight(byNo.get(no), answers[no])) d.classList.add("done");
+    if (isQA(byNo.get(no)) || isRight(byNo.get(no), answers[no])) d.classList.add("done");
     else d.classList.add("wrong");
   }
   if (markSet.has(no)) d.classList.add("marked");
@@ -1004,6 +1007,16 @@ function sortLetters(str){
   return String(str || "").toUpperCase().replace(/[^A-G]/g, "")
     .split("").filter((c, i, a) => a.indexOf(c) === i).sort().join("");
 }
+const QA_LABEL = { fill: "填空", term: "名词解释", short: "问答", qa: "非选择题", nokey: "原书无答案", single: "单选", multiple: "多选" };
+function isQA(q){ return !!(q && q.qtype); }
+function qaTypeName(q){ return isQA(q) ? (QA_LABEL[q.qtype] || "非选择题") : ""; }
+function showQAAnswer(q){
+  const fb = $("qFb");
+  fb.className = "fb ok";
+  fb.innerHTML = '<b>参考答案</b><div class="qaAns"></div>';
+  fb.querySelector(".qaAns").textContent = q.answer || "（这道题没有给出答案）";
+  try { fb.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+}
 
 function effAnswered(q){
   if (answers[q.no] === undefined) return false;
@@ -1012,7 +1025,8 @@ function effAnswered(q){
 
 function render(){
   const q = byNo.get(list[idx]);
-  $("qNo").textContent = "第 " + qlabel(q) + " 题" + (isMultiQ(q) ? "（多选）" : "");
+  $("qNo").textContent = "第 " + qlabel(q) + " 题" +
+    (isMultiQ(q) ? "（多选）" : (isQA(q) ? "（" + qaTypeName(q) + "）" : ""));
   const si = secOf.get(q.no);
   $("qMetaRight").textContent = (si !== undefined ? SECS[si].name.replace(/^第.节\s*/, "") + "　" : "")
     + (idx+1) + " / " + list.length;
@@ -1035,11 +1049,13 @@ function render(){
   if (markSet.has(q.no)) { mk.classList.add("on"); mk.textContent = "★ 已标记"; }
   else { mk.classList.remove("on"); mk.textContent = "☆ 标记"; }
 
+  const qa = isQA(q);
+  const noKey = q.qtype === "nokey";
   picked = isMultiQ(q) ? [] : null;
   const answered = effAnswered(q);
 
   const box = $("qOpts"); box.innerHTML = "";
-  q.opts.forEach((text,i)=>{
+  if (!qa || noKey) q.opts.forEach((text,i)=>{
     const b=document.createElement("button");
     b.className="opt"; b.type="button";
     b.innerHTML=`<span class="k">${L[i]}</span><span>${text}</span>`;
@@ -1049,7 +1065,8 @@ function render(){
       renderImgEls(ow, q.optImgs[L[i]]);
       b.appendChild(ow);
     }
-    b.onclick=()=>pickOrChoose(i);
+    if (noKey) { b.disabled = true; b.classList.add("muted"); }
+    else b.onclick=()=>pickOrChoose(i);
     box.appendChild(b);
   });
 
@@ -1058,10 +1075,17 @@ function render(){
   rv.disabled = false;
 
   const fb=$("qFb"); fb.className="fb"; fb.innerHTML="";
-  if (answered) applyAnswer(q, answers[q.no]);
+  if (answered) {
+    if (qa) showQAAnswer(q); else applyAnswer(q, answers[q.no]);
+  } else if (qa) {
+    fb.className = "fb qa";
+    fb.innerHTML = noKey
+      ? "本题原书没有给出答案：点右上角「显示答案」确认即可，无需作答"
+      : "非选择题：点右上角「显示答案」查看参考答案，无需作答";
+  }
 
   const sub = $("btnSubmit");
-  if ((submitMode || isMultiQ(q)) && !answered) {
+  if ((submitMode || isMultiQ(q)) && !answered && !qa) {
     sub.style.display = "";
     sub.disabled = true;
     sub.textContent = isMultiQ(q) ? "提交答案（多选）" : "提交答案";
@@ -1076,6 +1100,7 @@ function render(){
 
 function pickOrChoose(i){
   const q = byNo.get(list[idx]);
+  if (isQA(q)) return;                          // 非选择题 / 无答案题不参与作答
   if (effAnswered(q)) return;                   // 已判定，不再响应
   const btns = $("qOpts").querySelectorAll(".opt");
   if (isMultiQ(q)) {                            // 多选：点一下切换选中
@@ -1177,6 +1202,18 @@ function applyAnswer(q, chosen){
 
 function revealAnswer(){
   const q = byNo.get(list[idx]);
+  if (isQA(q)) {
+    if (answers[q.no] !== undefined) return;
+    answers[q.no] = "VIEW";
+    sessionDone.add(q.no);
+    saveAnswers();
+    scheduleAutoSave();
+    showQAAnswer(q);
+    $("btnReveal").style.display = "none";
+    $("btnNext").disabled = false;
+    checkSectionCleared(q.no);
+    return;
+  }
   if (effAnswered(q)) return;                   // 已作答就无需再显示
   const btns = $("qOpts").querySelectorAll(".opt");
   btns.forEach((b, i) => { if (q.ans.indexOf(L[i]) >= 0) b.classList.add("right"); });
@@ -1206,11 +1243,11 @@ function next(){
 function prev(){ if(idx>0){ idx--; render(); } }
 
 function finish(){
-  const total=list.length;
+  const total=list.filter(n=>{const q=byNo.get(n);return q && !isQA(q);}).length;
   $("rScore").textContent=right; $("rTotal").textContent=total;
-  const pct=Math.round(right/total*100);
-  $("rTip").textContent=`正确率 ${pct}%　本轮错 ${total-right} 题`;
-  const wrongs=list.filter(n=>answers[n]!==undefined && !isRight(byNo.get(n), answers[n])).map(n=>byNo.get(n));
+  const pct=total?Math.round(right/total*100):0;
+  $("rTip").textContent = total ? `正确率 ${pct}%　本轮错 ${total-right} 题` : "本组没有选择题，已看完参考答案";
+  const wrongs=list.filter(n=>answers[n]!==undefined && !isQA(byNo.get(n)) && !isRight(byNo.get(n), answers[n])).map(n=>byNo.get(n));
   const card=$("rWrongCard"), box=$("rWrongList");
   box.innerHTML="";
   if(!wrongs.length){ card.style.display="none"; }
@@ -1613,23 +1650,35 @@ function parseImportText(text){
         });
         return { texts, oimgs };
       };
+      const QA_TYPES = { fill: "fill", term: "term", short: "short", qa: "qa",
+        "填空": "fill", "填空题": "fill", "名词解释": "term", "简答": "short",
+        "简答题": "short", "问答": "short", "问答题": "short", "论述": "short", "论述题": "short" };
       const norm = o => {
         const { texts, oimgs } = splitOpts(o);
         const extra = o.optImgs || o.optionImages || o.optionImgs;
         if (extra && typeof extra === "object") {
           Object.keys(extra).forEach(k => { oimgs[String(k).toUpperCase()] = pickImgs(extra[k]); });
         }
+        const rawAns = Array.isArray(o.ans || o.answer)
+              ? (o.ans || o.answer).join("") : String(o.ans || o.answer || "");
+        const typeRaw = String(o.type || o.qtype || "").trim();
+        const isQA = !!QA_TYPES[typeRaw] || (texts.length < 2 && rawAns.trim().length > 0);
+        const letters = sortLetters(rawAns);
+        const noKey = !isQA && texts.length >= 2 && !letters;
         return {
           stem: String(o.stem || o.question || o.title || "").trim(),
-          opts: texts,
-          ans: sortLetters(Array.isArray(o.ans || o.answer)
-                ? (o.ans || o.answer).join("") : (o.ans || o.answer || "")),
+          opts: isQA ? [] : texts,
+          ans: (isQA || noKey) ? "" : letters,
+          qtype: isQA ? (QA_TYPES[typeRaw] || "qa") : (noKey ? "nokey" : ""),
+          answer: isQA ? rawAns.trim() : (noKey ? "（原书没有给出答案）" : ""),
           imgs: pickImgs(o.imgs || o.images || o.img || o.stemImg),
-          optImgs: oimgs
+          optImgs: isQA ? {} : oimgs
         };
       };
-      const okQ = q => q.stem && q.opts.length >= 2 && /^[A-G]+$/.test(q.ans) &&
-        q.ans.split("").every(c => L.indexOf(c) < q.opts.length);
+      const okQ = q => q.stem && (q.qtype
+        ? true
+        : (q.opts.length >= 2 && /^[A-G]+$/.test(q.ans) &&
+           q.ans.split("").every(c => L.indexOf(c) < q.opts.length)));
 
       let sections = [];
       if (objSections && objSections.length) {
@@ -1802,7 +1851,8 @@ function doParse(){
   pendingSections = res.sections || [];
   if (res.name) pendingName = res.name;
   const sample = res.qs.slice(0, 2).map((q, i) =>
-    (i + 1) + ". " + q.stem.slice(0, 22) + "…（" + q.opts.length + " 个选项，答案 " + q.ans + "）").join("<br>");
+    (i + 1) + ". " + q.stem.slice(0, 22) + "…（" +
+    (q.qtype ? "非选择题·" + (QA_LABEL[q.qtype] || "非选择题") : q.opts.length + " 个选项，答案 " + q.ans) + "）").join("<br>");
   const secLine = pendingSections.length
     ? "<br>小节：" + pendingSections.map(s2 => s2.name + "(" + s2.qs.length + ")").join("、")
     : "";
@@ -1913,7 +1963,7 @@ function bankQuestionsFor(bank) {
   const out = [];
   (bank.sections || []).forEach((sec, si) => {
     (sec.qs || []).forEach((q, qi) => {
-      out.push({ no: (si + 1) * 100000 + qi + 1, ans: q.ans });
+      out.push({ no: (si + 1) * 100000 + qi + 1, ans: q.ans, qa: !!q.qtype });
     });
   });
   return out;
@@ -1928,11 +1978,11 @@ function snapshotBank(id) {
   const mark = load(k.mark, []);
   const qs = bankQuestionsFor(bank);
   const qmap = new Map(qs.map(q => [q.no, q]));
-  const doneNos = Object.keys(done).map(Number).filter(n => qmap.has(n));
+  const doneNos = Object.keys(done).map(Number).filter(n => qmap.has(n) && !qmap.get(n).qa);
   const rightN = doneNos.filter(n => ansLetters(done[n]) === qmap.get(n).ans).length;
   return {
     name: bank.name,
-    total: qs.length,
+    total: qs.filter(q => !q.qa).length,
     done: doneNos.length,
     right: rightN,
     acc: doneNos.length ? Math.round(rightN / doneNos.length * 100) : 0,
